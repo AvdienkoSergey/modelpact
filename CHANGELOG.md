@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/AvdienkoSergey/modelpact/compare/v2.2.4...v2.3.0) (2026-12-07)
+
+
+### Features
+
+* images on a turn, per-turn maxTokens and reasoning, a cut answer on the record, and an embeddings contract ([dbaebe9](https://github.com/AvdienkoSergey/modelpact/commit/dbaebe9d3e3b67553a69282cfe750710efbad17d))
+* images on a turn, per-turn maxTokens and reasoning, a cut answer on the record, and an embeddings contract ([751b043](https://github.com/AvdienkoSergey/modelpact/commit/751b043be64c5dc71664a1c8a3174c3c1d2a4677))
+
 ## [2.2.4](https://github.com/AvdienkoSergey/modelpact/compare/v2.2.3...v2.2.4) (2026-12-06)
 
 
