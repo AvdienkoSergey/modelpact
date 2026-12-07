@@ -15,13 +15,18 @@ import {
   failureFromError,
   type AiFailure,
 } from "../types/failures.js";
-import type { GenerateOptions } from "../types/session.js";
+import { checkTurn, type CheckedTurn } from "../helpers/turn-input.js";
+import type { AiAssistantMessage } from "../types/messages.js";
+import type { GenerateOptions, PromptInput } from "../types/session.js";
 import type { GenerateRequest, ModelConnection } from "../types/backend.js";
 import type { SessionState } from "./03_open.js";
 
 interface StartedTurn {
   readonly turn: RunningTurn;
   readonly request: GenerateRequest;
+  readonly checked: CheckedTurn;
+  /** Whether the backend said the answer was cut; read once the turn completes. */
+  readonly isTruncated: () => boolean;
 }
 
 interface TurnHooks {
@@ -37,10 +42,13 @@ interface TurnHooks {
  */
 const completeTurn = (
   state: SessionState,
-  input: string,
+  started: StartedTurn,
   answer: string,
 ): void => {
-  state.transcript.append(input, answer);
+  const reply: AiAssistantMessage = started.isTruncated()
+    ? { role: "assistant", content: answer, truncated: true }
+    : { role: "assistant", content: answer };
+  state.transcript.append(started.checked.question, reply);
   const usage = state.model.usage();
   state.events.report(usage);
 };
@@ -48,12 +56,25 @@ const completeTurn = (
 const toGenerateRequest = (
   state: SessionState,
   signal: AbortSignal,
+  checked: CheckedTurn,
+  reportTruncated: () => void,
   options?: GenerateOptions,
 ): GenerateRequest => {
   const history = state.transcript.entries();
-  return options?.schema === undefined
-    ? { signal, history }
-    : { signal, history, schema: options.schema };
+  const images = checked.question.images;
+  return {
+    signal,
+    history,
+    reportTruncated,
+    ...(options?.schema === undefined ? {} : { schema: options.schema }),
+    ...(images === undefined ? {} : { images }),
+    ...(checked.maxTokens === undefined
+      ? {}
+      : { maxTokens: checked.maxTokens }),
+    ...(checked.reasoning === undefined
+      ? {}
+      : { reasoning: checked.reasoning }),
+  };
 };
 
 const toFailure = (error: unknown): AiFailure =>
@@ -62,17 +83,36 @@ const toFailure = (error: unknown): AiFailure =>
 const toAiError = (error: unknown): AiError =>
   error instanceof AiError ? error : new AiError(failureFromError(error));
 
-/** Every refusal a generating call owes is `begin`'s to make; past it, the session is held. */
+/**
+ * Every refusal a generating call owes is made here: what the turn asks for
+ * first — a call that can never succeed is refused whatever the session is
+ * doing — then `begin`'s. Past it, the session is held.
+ */
 const startTurn = (
   state: SessionState,
   callName: GeneratingCall,
+  input: PromptInput,
   options?: GenerateOptions,
 ): Result<StartedTurn, AiFailure> => {
+  const checkedResult = checkTurn(input, options, state.acceptance);
+  if (!checkedResult.ok) return checkedResult;
+  const checked = checkedResult.value;
   const turnResult = state.lifetime.begin(callName, options?.signal);
   if (!turnResult.ok) return turnResult;
   const turn = turnResult.value;
-  const request = toGenerateRequest(state, turn.signal, options);
-  return ok({ turn, request });
+  // Per turn, so a cut reported by an abandoned turn cannot mark the next one.
+  let truncated = false;
+  const reportTruncated = (): void => {
+    truncated = true;
+  };
+  const request = toGenerateRequest(
+    state,
+    turn.signal,
+    checked,
+    reportTruncated,
+    options,
+  );
+  return ok({ turn, request, checked, isTruncated: () => truncated });
 };
 
 /** `cancel` on a source that already errored rejects, and there is nothing to do about that. */
@@ -132,13 +172,18 @@ const callGenerate = async (
 const startStream = async (
   state: SessionState,
   callName: GeneratingCall,
-  input: string,
+  input: PromptInput,
   options?: GenerateOptions,
 ): Promise<Result<ReadableStream<string>, AiFailure>> => {
-  const startedTurnResult = startTurn(state, callName, options);
+  const startedTurnResult = startTurn(state, callName, input, options);
   if (!startedTurnResult.ok) return startedTurnResult;
-  const { turn, request } = startedTurnResult.value;
-  const streamResult = await callGenerate(state.model, input, request);
+  const started = startedTurnResult.value;
+  const { turn, request, checked } = started;
+  const streamResult = await callGenerate(
+    state.model,
+    checked.question.content,
+    request,
+  );
   if (!streamResult.ok) {
     state.lifetime.end(turn);
     return streamResult;
@@ -147,7 +192,7 @@ const startStream = async (
   // end the turn running when its `cancel` finally arrives.
   const guardedStream = guardStream(streamResult.value, turn.signal, {
     finish: (answer) => {
-      completeTurn(state, input, answer);
+      completeTurn(state, started, answer);
       state.lifetime.end(turn);
     },
     abandon: () => {
@@ -176,17 +221,18 @@ const drainStream = async (
 const promptWhole = async (
   state: SessionState,
   generateWhole: NonNullable<ModelConnection["generateWhole"]>,
-  input: string,
+  input: PromptInput,
   options?: GenerateOptions,
 ): Promise<Result<string, AiFailure>> => {
-  const startedTurnResult = startTurn(state, "prompt", options);
+  const startedTurnResult = startTurn(state, "prompt", input, options);
   if (!startedTurnResult.ok) return startedTurnResult;
-  const { turn, request } = startedTurnResult.value;
+  const started = startedTurnResult.value;
+  const { turn, request, checked } = started;
   try {
-    const answerResult = await generateWhole(input, request);
+    const answerResult = await generateWhole(checked.question.content, request);
     if (!answerResult.ok) return answerResult;
     if (turn.signal.aborted) return err(abortFailure(turn.signal));
-    completeTurn(state, input, answerResult.value);
+    completeTurn(state, started, answerResult.value);
     return answerResult;
   } catch (error) {
     return err(toFailure(error));
@@ -197,7 +243,7 @@ const promptWhole = async (
 
 export const prompt = async (
   state: SessionState,
-  input: string,
+  input: PromptInput,
   options?: GenerateOptions,
 ): Promise<Result<string, AiFailure>> => {
   const generateWhole = state.model.generateWhole;
@@ -211,7 +257,7 @@ export const prompt = async (
 
 export const promptStream = (
   state: SessionState,
-  input: string,
+  input: PromptInput,
   options?: GenerateOptions,
 ): Promise<Result<ReadableStream<string>, AiFailure>> =>
   startStream(state, "promptStream", input, options);

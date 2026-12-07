@@ -24,7 +24,8 @@ const makeSessionClosures = (): Omit<
   AiSession,
   keyof EventTarget | "oncontextoverflow"
 > => ({
-  prompt: (input) => Promise.resolve(ok(input)),
+  prompt: (input) =>
+    Promise.resolve(ok(typeof input === "string" ? input : input.content)),
   promptStream: () => Promise.resolve(ok(new ReadableStream<string>())),
   usage: () => ({ kind: "unknown" }),
   history: () => [],

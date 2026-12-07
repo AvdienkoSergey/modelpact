@@ -82,6 +82,21 @@ const countTokens = (text: string): number => {
   return words.length;
 };
 
+/**
+ * One delta is one token here, which is what makes `maxTokens` reachable
+ * without a tokenizer: the answer stops after that many deltas and says so.
+ */
+const cutToMaxTokens = (
+  answerParts: readonly string[],
+  request: GenerateRequest,
+): readonly string[] => {
+  const maxTokens = request.maxTokens;
+  if (maxTokens === undefined || answerParts.length <= maxTokens)
+    return answerParts;
+  request.reportTruncated();
+  return answerParts.slice(0, maxTokens);
+};
+
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -117,10 +132,11 @@ class MockModel implements ModelConnection {
     if (replyParts === null) return err(NO_SCHEMA_REPLY);
     const toolsResult = await this.#callNamedTools(input, request.signal);
     if (!toolsResult.ok) return toolsResult;
-    const stream = this.#streamReply(input, [
-      ...replyParts,
-      ...toolsResult.value,
-    ]);
+    const answerParts = cutToMaxTokens(
+      [...replyParts, ...toolsResult.value],
+      request,
+    );
+    const stream = this.#streamReply(input, answerParts);
     return ok(stream);
   };
 
@@ -224,8 +240,12 @@ const connectMock = async (
 export function makeMockProvider(config: MockConfig = {}): AiProvider {
   const backend: ModelBackend = {
     name: "mock",
-    modalities: ["text"],
+    // Images are taken and not looked at: the fixture holds the lifecycle's
+    // rules about them still, not a model's reading of them.
+    modalities: ["text", "image"],
     tools: true,
+    // `reasoning` is honoured by a model that never reasons either way.
+    options: ["maxTokens", "reasoning"],
     availability: () => getAvailability(config),
     connect: (options) => connectMock(config, options),
   };

@@ -7,8 +7,14 @@
  */
 
 export {
+  CONTRACT_IMAGE,
   CONTRACT_SCHEMA,
   describeContract,
   type ContractScenario,
   type ProviderFactory,
 } from "./contract.js";
+export {
+  describeEmbeddingContract,
+  type EmbeddingProviderFactory,
+  type EmbeddingScenario,
+} from "./embedding-contract.js";

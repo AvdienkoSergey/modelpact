@@ -1,4 +1,5 @@
 import type { Modality } from "./messages.js";
+import type { GenerateOption } from "./session.js";
 import type { ContextUsage } from "./usage.js";
 
 // Prettier reindents this union and hoists the first member's doc above the
@@ -35,6 +36,8 @@ export type AiFailure = { readonly cause?: unknown } & (
       readonly modalities?: readonly Modality[];
       /** The request asked for tools and this backend has no protocol for them. */
       readonly tools?: true;
+      /** Per-turn options the call asked for and this backend cannot honour. */
+      readonly options?: readonly GenerateOption[];
     }
   /**
    * The message the caller built is not accepted. Kept apart from
