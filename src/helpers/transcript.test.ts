@@ -12,7 +12,10 @@ describe("transcript", () => {
 
   test("a turn is a question and an answer, in that order", () => {
     const transcript = createTranscript();
-    transcript.append("Capital of France?", "Paris.");
+    transcript.append(
+      { role: "user", content: "Capital of France?" },
+      { role: "assistant", content: "Paris." },
+    );
     expect(transcript.entries()).toEqual([
       { role: "user", content: "Capital of France?" },
       { role: "assistant", content: "Paris." },
@@ -21,9 +24,15 @@ describe("transcript", () => {
 
   test("what was read stays what was read", () => {
     const transcript = createTranscript();
-    transcript.append("one", "1");
+    transcript.append(
+      { role: "user", content: "one" },
+      { role: "assistant", content: "1" },
+    );
     const snapshot = transcript.entries();
-    transcript.append("two", "2");
+    transcript.append(
+      { role: "user", content: "two" },
+      { role: "assistant", content: "2" },
+    );
     // The array handed out earlier is not the one written to: an app that
     // saved it keeps the conversation as it was at that moment.
     expect(snapshot).toHaveLength(2);

@@ -10,6 +10,11 @@ import {
   type SessionLifetime,
 } from "../helpers/lifetime.js";
 import { createTranscript, type Transcript } from "../helpers/transcript.js";
+import {
+  acceptsImages,
+  checkHistory,
+  type TurnAcceptance,
+} from "../helpers/turn-input.js";
 import { err, ok, type Fraction, type Result } from "../types/foundations.js";
 import type { AiFailure } from "../types/failures.js";
 import type { ModelRequest } from "../types/messages.js";
@@ -25,6 +30,8 @@ export interface SessionState {
   readonly events: ContextEvents;
   /** Seeded from `options.history`; the backend got the same seed at `connect`. */
   readonly transcript: Transcript;
+  /** What a turn may carry beyond text: checked before the session is held. */
+  readonly acceptance: TurnAcceptance;
 }
 
 export const openSession = async (
@@ -35,6 +42,13 @@ export const openSession = async (
 ): Promise<Result<AiSession, AiFailure>> => {
   if (options?.signal?.aborted === true)
     return err(abortFailure(options.signal));
+
+  const acceptance: TurnAcceptance = {
+    images: acceptsImages(request),
+    options: backend.options ?? [],
+  };
+  const historyResult = checkHistory(options?.history ?? [], acceptance);
+  if (!historyResult.ok) return historyResult;
 
   const events = new ContextEvents();
   const modelResult = await backend.connect({
@@ -50,6 +64,7 @@ export const openSession = async (
     lifetime: createSessionLifetime(),
     events,
     transcript: createTranscript(options?.history),
+    acceptance,
   };
   const session = withEvents(events, {
     prompt: (input, generateOptions) => prompt(state, input, generateOptions),

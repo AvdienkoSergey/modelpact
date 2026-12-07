@@ -8,9 +8,9 @@ import { describe, expect, test } from "vitest";
 
 import { ok } from "../types/foundations.js";
 import { AiError } from "../types/failures.js";
-import type { AiMessage } from "../types/messages.js";
 import type { AiSession, SessionOptions } from "../types/session.js";
-import type { ModelConnection } from "../types/backend.js";
+import type { AiMessage } from "../types/messages.js";
+import type { GenerateRequest, ModelConnection } from "../types/backend.js";
 import { createProvider } from "./create.js";
 
 const makeStream = (...chunks: string[]): ReadableStream<string> =>
@@ -141,5 +141,105 @@ describe("lifecycle", () => {
     expect(await drainStream(streamResult.value)).toBe("ab");
     expect(streamed).toBe(1);
     session.close();
+  });
+});
+
+describe("what a turn carries", () => {
+  test("an option the backend does not list is refused before it is called", async () => {
+    let calls = 0;
+    const session = await openSessionWith(
+      makeModel(() => {
+        calls += 1;
+        return Promise.resolve(ok(makeStream("fine")));
+      }),
+    );
+    const answerResult = await session.prompt("hello", {
+      maxTokens: 10,
+      reasoning: true,
+    });
+    expect(answerResult).toMatchObject({
+      ok: false,
+      error: {
+        kind: "unsupported-config",
+        options: ["maxTokens", "reasoning"],
+      },
+    });
+    expect(calls).toBe(0);
+    // Refused at the door: the session is not held by the refusal.
+    expect((await session.prompt("hello")).ok).toBe(true);
+  });
+
+  test("options and images reach the backend, and a reported cut is recorded", async () => {
+    const seen: GenerateRequest[] = [];
+    const provider = createProvider({
+      name: "mock",
+      modalities: ["text", "image"],
+      options: ["maxTokens", "reasoning"],
+      availability: () => ({ kind: "ready" }),
+      connect: () =>
+        Promise.resolve(
+          ok(
+            makeModel((_input, request) => {
+              seen.push(request);
+              request.reportTruncated();
+              return Promise.resolve(ok(makeStream("half")));
+            }),
+          ),
+        ),
+    });
+    const access = await provider.access({ inputs: [{ type: "image" }] });
+    if (access.kind !== "ready") throw new Error("expected ready");
+    const sessionResult = await access.open();
+    if (!sessionResult.ok) throw new Error("expected a session");
+    const session = sessionResult.value;
+    const image = { mimeType: "image/png", base64: "AAAA" };
+
+    const answerResult = await session.prompt(
+      { content: "look", images: [image] },
+      { maxTokens: 5, reasoning: false },
+    );
+    expect(answerResult).toEqual({ ok: true, value: "half" });
+    expect(seen[0]).toMatchObject({
+      images: [image],
+      maxTokens: 5,
+      reasoning: false,
+    });
+    expect(session.history()).toEqual([
+      { role: "user", content: "look", images: [image] },
+      { role: "assistant", content: "half", truncated: true },
+    ]);
+  });
+
+  test("a cut reported by a turn that was abandoned marks nothing", async () => {
+    let calls = 0;
+    let firstRequest: GenerateRequest | undefined;
+    const session = await openSessionWith(
+      makeModel((_input, request) => {
+        calls += 1;
+        if (calls === 1) {
+          firstRequest = request;
+          return Promise.resolve(ok(failingStream()));
+        }
+        // The first turn's backend wakes up late and reports into the second.
+        firstRequest?.reportTruncated();
+        return Promise.resolve(ok(makeStream("whole")));
+      }),
+    );
+    const failedResult = await session.prompt("one");
+    expect(failedResult.ok).toBe(false);
+    await session.prompt("two");
+    expect(session.history()).toEqual([
+      { role: "user", content: "two" },
+      { role: "assistant", content: "whole" },
+    ]);
+  });
+
+  test("an empty images list is a text turn", async () => {
+    const session = await openSessionWith(
+      makeModel(() => Promise.resolve(ok(makeStream("fine")))),
+    );
+    const answerResult = await session.prompt({ content: "hi", images: [] });
+    expect(answerResult.ok).toBe(true);
+    expect(session.history()[0]).toEqual({ role: "user", content: "hi" });
   });
 });

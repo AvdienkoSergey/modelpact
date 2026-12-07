@@ -10,9 +10,14 @@
 
 import type { Fraction, JsonSchema, Result } from "./foundations.js";
 import type { AiFailure } from "./failures.js";
-import type { AiMessage, Modality, ModelRequest } from "./messages.js";
+import type {
+  AiMessage,
+  ImageInput,
+  Modality,
+  ModelRequest,
+} from "./messages.js";
 import type { ProviderName } from "./provider.js";
-import type { SessionOptions } from "./session.js";
+import type { GenerateOption, SessionOptions } from "./session.js";
 import type { ContextUsage } from "./usage.js";
 
 /** `ModelAccess` without `open`; the lifecycle attaches that. */
@@ -41,6 +46,23 @@ export interface GenerateRequest {
    * Prompt API does, ignores this — a stateless one sends it whole.
    */
   readonly history: readonly AiMessage[];
+  /**
+   * The images that came with `input`. Present only when the session asked
+   * for the `image` modality at `access` and the call sent some; the
+   * lifecycle refuses the rest before the backend is called.
+   */
+  readonly images?: readonly ImageInput[];
+  /** Present only for a backend that lists `maxTokens` in `options`; already checked to be a positive integer. */
+  readonly maxTokens?: number;
+  /** Present only for a backend that lists `reasoning` in `options`. */
+  readonly reasoning?: boolean;
+  /**
+   * Say that the answer stopped for want of tokens rather than because the
+   * model ended it. Idempotent; a turn of several rounds that is cut in any of
+   * them is cut. The lifecycle records it on the answer when the turn
+   * completes, and forgets it when the turn does not.
+   */
+  readonly reportTruncated: () => void;
 }
 
 /** One open connection to a model. Busy, abort and usage are checked around these calls, not inside them. */
@@ -69,6 +91,13 @@ export interface ModelBackend {
    * `availability` runs, the way an unserved modality is.
    */
   readonly tools?: boolean;
+  /**
+   * The per-turn options this backend honours. One a call asks for and this
+   * does not list fails the turn with `unsupported-config` before the backend
+   * sees it, so a backend written before an option existed refuses it rather
+   * than ignoring it.
+   */
+  readonly options?: readonly GenerateOption[];
   readonly availability: (
     request: ModelRequest,
   ) => Availability | Promise<Availability>;

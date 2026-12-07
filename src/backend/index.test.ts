@@ -12,6 +12,7 @@ test("the backend entry carries what the built-in transports use", () => {
   expect(Object.keys(backendEntry).sort()).toEqual([
     "AiError",
     "contextUsage",
+    "createEmbeddingProvider",
     "createProvider",
     "err",
     "failureFromError",

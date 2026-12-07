@@ -283,3 +283,33 @@ export function describeToolRefusal(failure: AiFailure): boolean {
   // @ts-expect-error tools exists only on unsupported-config
   return failure.tools === true;
 }
+
+// --- 14. Images go with what the user sent; only an answer can be cut ---
+const pixel = { mimeType: "image/png", base64: "AAAA" };
+export const lookedAt: AiMessage = {
+  role: "user",
+  content: "Look.",
+  images: [pixel],
+};
+export const cutAnswer: AiMessage = {
+  role: "assistant",
+  content: "One, two",
+  truncated: true,
+};
+// prettier-ignore
+// @ts-expect-error an answer carries no images
+export const drawnAnswer: AiMessage = { role: "assistant", content: "Here.", images: [pixel] };
+// prettier-ignore
+// @ts-expect-error a question cannot be truncated
+export const cutQuestion: AiMessage = { role: "user", content: "Wh", truncated: true };
+// A role held in a variable still builds a message: the union does not cost
+// a caller who writes `{ role, content }`.
+export const fromRole = (role: AiMessage["role"]): AiMessage => ({
+  role,
+  content: "",
+});
+export const withImages = (session: AiSession) =>
+  session.prompt(
+    { content: "What is this?", images: [pixel] },
+    { maxTokens: 512, reasoning: false },
+  );

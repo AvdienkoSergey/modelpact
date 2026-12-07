@@ -10,6 +10,13 @@
  */
 
 export { createProvider } from "../providers/create.js";
+export { createEmbeddingProvider } from "../lifecycle/embedding.js";
+export type {
+  EmbeddingBackend,
+  EmbeddingConnectOptions,
+  EmbeddingConnection,
+  EmbeddingProvider,
+} from "../types/embedding.js";
 export { ndjsonLines } from "../helpers/ndjson.js";
 export { findTool, runTool, toolThrewFailure } from "../helpers/tools.js";
 export {
@@ -42,12 +49,15 @@ export type {
   ModelConnection,
 } from "../types/backend.js";
 export type {
+  AiAssistantMessage,
   AiMessage,
   AiRole,
+  AiUserMessage,
+  ImageInput,
   Modality,
   ModalityExpectation,
   ModelRequest,
 } from "../types/messages.js";
 export type { AiProvider, ProviderName } from "../types/provider.js";
-export type { SessionOptions } from "../types/session.js";
+export type { GenerateOption, SessionOptions } from "../types/session.js";
 export type { Tool } from "../types/tools.js";

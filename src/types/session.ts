@@ -1,5 +1,5 @@
 import type { JsonSchema, Result } from "./foundations.js";
-import type { AiMessage } from "./messages.js";
+import type { AiMessage, ImageInput } from "./messages.js";
 import type { ContextUsage } from "./usage.js";
 import type { AiFailure } from "./failures.js";
 
@@ -18,8 +18,46 @@ export interface SessionOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * What a turn is asked: text alone, or text and the images that go with it.
+ * A string stays the common case and needs no wrapper.
+ *
+ * Images are accepted only by a session whose `ModelRequest.inputs` named
+ * `image`; anywhere else the turn fails with `unsupported-input`, as the
+ * Prompt API throws for an input type it was not told to expect.
+ */
+export type PromptInput =
+  | string
+  | {
+      readonly content: string;
+      readonly images?: readonly ImageInput[];
+    };
+
+/**
+ * The per-turn knobs a backend may or may not have. A backend lists the ones
+ * it honours in `ModelBackend.options`; asking for one it does not list fails
+ * the turn with `unsupported-config` naming it — the same "honoured or
+ * refused, never ignored" rule a schema is under.
+ */
+export type GenerateOption = "maxTokens" | "reasoning";
+
 export interface GenerateOptions {
   readonly signal?: AbortSignal;
+  /**
+   * The most tokens the answer may take, reasoning included where the model
+   * reasons. A turn that reaches it ends there and its answer is recorded with
+   * `truncated: true`. A positive integer; anything else is `invalid-input`.
+   *
+   * A guard against a model that does not stop, not a length setting: the
+   * model is not told about it and does not plan its answer to fit.
+   */
+  readonly maxTokens?: number;
+  /**
+   * Whether a model that can reason before answering should, this turn.
+   * Absent leaves it to the model, which for some means every turn and several
+   * times the wait. The reasoning itself is not part of the answer.
+   */
+  readonly reasoning?: boolean;
   /**
    * `responseConstraint`: it constrains decoding, so the model cannot emit
    * another shape.
@@ -56,7 +94,7 @@ export interface AiSession extends EventTarget {
    */
   oncontextoverflow: ((event: Event) => void) | null;
   readonly prompt: (
-    input: string,
+    input: PromptInput,
     options?: GenerateOptions,
   ) => Promise<Result<string, AiFailure>>;
   /**
@@ -74,14 +112,15 @@ export interface AiSession extends EventTarget {
    * nowhere to put a Result, so this is the one place a failure is thrown.
    */
   readonly promptStream: (
-    input: string,
+    input: PromptInput,
     options?: GenerateOptions,
   ) => Promise<Result<ReadableStream<string>, AiFailure>>;
   readonly usage: () => ContextUsage;
   /**
    * The conversation so far: what was handed at open, then every completed
    * turn. An aborted or cancelled turn adds nothing, and nothing is ever
-   * dropped — `src/helpers/transcript.ts` holds both rules.
+   * dropped — `src/helpers/transcript.ts` holds both rules. An answer cut
+   * short by `maxTokens` or the window says so with `truncated: true`.
    *
    * It lives as long as the session does, which is one tab. Storing it is the
    * app's, and handing it back to `open` continues the conversation where it

@@ -22,19 +22,39 @@ export {
   type ProviderRegistry,
 } from "./providers/registry.js";
 export { makeMockProvider, type MockConfig } from "./providers/mock.js";
+export {
+  makeMockEmbeddingProvider,
+  type MockEmbeddingConfig,
+} from "./providers/mock-embedding.js";
+export { createEmbeddingProvider } from "./lifecycle/embedding.js";
+export type {
+  EmbedOptions,
+  Embedder,
+  EmbedderOptions,
+  EmbeddingAccess,
+  EmbeddingBackend,
+  EmbeddingConnectOptions,
+  EmbeddingConnection,
+  EmbeddingProvider,
+} from "./types/embedding.js";
 
 export type { AiProvider, ProviderName } from "./types/provider.js";
 export type {
   AccessKind,
   AiSession,
   DownloadMonitor,
+  GenerateOption,
   GenerateOptions,
   ModelAccess,
+  PromptInput,
   SessionOptions,
 } from "./types/session.js";
 export type {
+  AiAssistantMessage,
   AiMessage,
   AiRole,
+  AiUserMessage,
+  ImageInput,
   Modality,
   ModalityExpectation,
   ModelRequest,

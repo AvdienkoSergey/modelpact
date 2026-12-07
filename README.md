@@ -274,6 +274,63 @@ every turn; the Prompt API loads them once. How many rounds one turn may take
 before it is failed is the backend's to bound, because a small model asked for
 the same listing until something stopped it.
 
+### Images, limits on a turn, and a cut answer
+
+Images go with a turn, once the request said it would send them — the Prompt
+API's `expectedInputs`, and the same refusal when it did not: `unsupported-input`.
+
+```ts
+const access = await provider.access({ inputs: [{ type: "image" }] });
+// …open…
+await session.prompt(
+  {
+    content: "What is on this board?",
+    images: [{ mimeType: "image/jpeg", base64 }],
+  },
+  { maxTokens: 2048, reasoning: false },
+);
+```
+
+An image is base64 and a MIME type, so a transcript with pictures in it still
+survives `JSON.stringify` and can be handed back to `open`. It stays in the
+transcript with its turn, as the browser keeps it in its session.
+
+`maxTokens` and `reasoning` are per turn, and under the rule a schema is under:
+honoured or refused, never ignored. A backend lists the ones it honours in
+`ModelBackend.options`; a call asking for one it does not list fails with
+`unsupported-config` naming it, before the backend is called — so a backend
+written before an option existed refuses it without knowing it exists.
+
+An answer that stopped for want of tokens — `maxTokens`, or the window — is
+recorded as `{ role: "assistant", content, truncated: true }`. On the message,
+not on the call's result: an app that stores the transcript still knows, later,
+which answer is not the whole answer.
+
+### Embeddings
+
+A second contract beside the session, for a second kind of model: text in,
+vectors out. The way in is the same — `access`, a download that reports
+progress, `open`, `close` — and so are the failures; what differs is that an
+embedder has no transcript, so calls may overlap.
+
+```ts
+const access = await embeddings.access();
+if (access.kind !== "ready") return;
+const embedderResult = await access.open();
+if (!embedderResult.ok) return;
+const vectorsResult = await embedderResult.value.embed([
+  "chunk one",
+  "chunk two",
+]);
+// Ok: one Float32Array per text, in order, all of one length.
+```
+
+A backend fills in `EmbeddingBackend` and hands it to
+`createEmbeddingProvider`; the lifecycle checks the count and the lengths and
+fails the call rather than hand back vectors a caller would pair with the wrong
+texts. `makeMockEmbeddingProvider` is the fixture, and
+`describeEmbeddingContract` from `modelpact/testing` is the suite.
+
 ### Several backends in one app
 
 The list of names belongs to the app, not to this package — a backend written

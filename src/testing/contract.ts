@@ -21,7 +21,7 @@ import { describe, expect, test, type TestContext } from "vitest";
 
 import { jsonSchema, type JsonSchema } from "../types/foundations.js";
 import { AiError, type AiFailure } from "../types/failures.js";
-import type { AiMessage } from "../types/messages.js";
+import type { AiMessage, ImageInput } from "../types/messages.js";
 import type { Tool } from "../types/tools.js";
 import type { AiProvider } from "../types/provider.js";
 import type {
@@ -90,6 +90,18 @@ export const CONTRACT_SCHEMA = asSchema({
   required: ["city"],
   additionalProperties: false,
 });
+
+const RED_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC";
+
+/**
+ * An 8×8 red PNG: small enough to cost nothing, large enough that a vision
+ * encoder that refuses a 1×1 image does not refuse it.
+ */
+export const CONTRACT_IMAGE: ImageInput = {
+  mimeType: "image/png",
+  base64: RED_PNG_BASE64,
+};
 
 /**
  * The one tool the suite offers, and the task that cannot be finished without
@@ -620,6 +632,138 @@ export function describeContract(
         }
         expect(fired).toBe(0);
         session.close();
+      });
+    });
+
+    describe("turn options", () => {
+      test("maxTokens is honoured or refused, never ignored", async (ctx) => {
+        const session = await stageSession(ctx, "ready");
+        if (session === null) return;
+        // Ten numbers cannot be written in three tokens by any tokenizer.
+        const answerResult = await session.prompt(LONG_QUESTION, {
+          maxTokens: 3,
+        });
+        if (!answerResult.ok) {
+          expect(answerResult.error).toMatchObject({
+            kind: "unsupported-config",
+            options: ["maxTokens"],
+          });
+          session.close();
+          return;
+        }
+        expect(session.history().at(-1)).toEqual({
+          role: "assistant",
+          content: answerResult.value,
+          truncated: true,
+        });
+        session.close();
+      });
+
+      test("a cut stream is recorded as cut", async (ctx) => {
+        const session = await stageSession(ctx, "ready");
+        if (session === null) return;
+        const streamResult = await session.promptStream(LONG_QUESTION, {
+          maxTokens: 3,
+        });
+        if (!streamResult.ok) {
+          expect(streamResult.error.kind).toBe("unsupported-config");
+          session.close();
+          return;
+        }
+        const deltas = await drainStream(streamResult.value);
+        expect(session.history().at(-1)).toEqual({
+          role: "assistant",
+          content: deltas.join(""),
+          truncated: true,
+        });
+        session.close();
+      });
+
+      test("a maxTokens that is not a positive integer is refused", async (ctx) => {
+        const session = await stageSession(ctx, "ready");
+        if (session === null) return;
+        const answerResult = await session.prompt(LONG_QUESTION, {
+          maxTokens: 0,
+        });
+        expect(answerResult.ok).toBe(false);
+        if (!answerResult.ok)
+          expect(["invalid-input", "unsupported-config"]).toContain(
+            answerResult.error.kind,
+          );
+        expect(session.history()).toEqual([]);
+        session.close();
+      });
+
+      test("reasoning is honoured or refused, never ignored", async (ctx) => {
+        const session = await stageSession(ctx, "ready");
+        if (session === null) return;
+        // `false` and not `true`: every model can be asked not to reason, and
+        // not every model can reason.
+        const answerResult = await session.prompt("Say hello.", {
+          reasoning: false,
+        });
+        if (!answerResult.ok) {
+          expect(answerResult.error).toMatchObject({
+            kind: "unsupported-config",
+            options: ["reasoning"],
+          });
+        } else {
+          expect(typeof answerResult.value).toBe("string");
+        }
+        session.close();
+      });
+    });
+
+    describe("images", () => {
+      test("images the request did not name are refused", async (ctx) => {
+        const session = await stageSession(ctx, "ready");
+        if (session === null) return;
+        const answerResult = await session.prompt({
+          content: "What is in the picture?",
+          images: [CONTRACT_IMAGE],
+        });
+        expect(answerResult.ok).toBe(false);
+        if (!answerResult.ok)
+          expect(answerResult.error.kind).toBe("unsupported-input");
+        expect(session.history()).toEqual([]);
+        session.close();
+      });
+
+      test("asked for, an image is taken and kept with its turn", async (ctx) => {
+        const provider = await makeProvider("ready");
+        if (provider === null) return ctx.skip();
+        const access = await provider.access({ inputs: [{ type: "image" }] });
+        if (access.kind === "unavailable") {
+          expect(typeof access.reason.kind).toBe("string");
+          return ctx.skip(`images refused at access: ${access.reason.kind}`);
+        }
+        const session = await mustOpenSession(access);
+        const question = {
+          role: "user" as const,
+          content: "What colour is this picture? One word.",
+          images: [CONTRACT_IMAGE],
+        };
+        const answerResult = await session.prompt(question);
+        if (!answerResult.ok) throw new AiError(answerResult.error);
+        expect(session.history()[0]).toEqual(question);
+        session.close();
+      });
+
+      test("a transcript with images needs a session that takes them", async (ctx) => {
+        const provider = await makeProvider("ready");
+        if (provider === null) return ctx.skip();
+        const access = await provider.access();
+        if (access.kind !== "ready")
+          throw new Error(`expected ready, got ${access.kind}`);
+        const sessionResult = await access.open({
+          history: [
+            { role: "user", content: "Look.", images: [CONTRACT_IMAGE] },
+            { role: "assistant", content: "A red square." },
+          ],
+        });
+        expect(sessionResult.ok).toBe(false);
+        if (!sessionResult.ok)
+          expect(sessionResult.error.kind).toBe("unsupported-input");
       });
     });
 
