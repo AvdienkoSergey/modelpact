@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.1](https://github.com/AvdienkoSergey/modelpact/compare/v2.3.0...v2.3.1) (2026-12-08)
+
+
+### Refactoring
+
+* one home for shared helpers, checks as named steps ([087b237](https://github.com/AvdienkoSergey/modelpact/commit/087b237e767ed0a48b92926193b76434de8c2729))
+
+
+### Documentation
+
+* tighten code comments ([67e980d](https://github.com/AvdienkoSergey/modelpact/commit/67e980db8e49b08e6afe2a0492b3ba77dc4157fe))
+
 ## [2.3.0](https://github.com/AvdienkoSergey/modelpact/compare/v2.2.4...v2.3.0) (2026-12-07)
 
 
