@@ -3,13 +3,10 @@
  * executes tools itself.
  */
 
-import { abortFailure } from "./abort.js";
+import { abortFailure, isAborted } from "./abort.js";
 import type { AiFailure } from "../types/failures.js";
 import { err, ok, type Result } from "../types/foundations.js";
 import type { Tool } from "../types/tools.js";
-
-/** Read through a call: to the checker `signal.aborted` is a constant across an `await`, and it is not. */
-const isAborted = (signal: AbortSignal): boolean => signal.aborted;
 
 export const findTool = (
   tools: readonly Tool[],

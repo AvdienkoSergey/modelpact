@@ -1,7 +1,7 @@
 /**
  * The `contextoverflow` event, carried for every provider by one object.
  *
- * Shared for the reason `turn.ts` is shared: the contract suite would watch
+ * Shared for the reason `lifetime.ts` is shared: the contract suite would watch
  * each provider fire and never notice that they fire on different arithmetic.
  * The rule lives here — a session that has spent more of the window than the
  * window holds — and nothing but this file decides it.

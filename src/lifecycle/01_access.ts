@@ -10,6 +10,7 @@
 import type { Modality, ModelRequest } from "../types/messages.js";
 import type { ModelAccess } from "../types/session.js";
 import type { ModelBackend } from "../types/backend.js";
+import { ignoreProgress } from "../helpers/monitor.js";
 import { openAfterDownload } from "./02_download.js";
 import { openSession } from "./03_open.js";
 
@@ -24,8 +25,6 @@ const findUnsupportedModalities = (
   );
   return unsupported;
 };
-
-const ignoreProgress = (): void => undefined;
 
 export const checkAccess = async (
   backend: ModelBackend,

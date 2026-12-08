@@ -91,6 +91,33 @@ const askedOptions = (
   return asked;
 };
 
+/** Refuses the options this backend does not list, all of them in one failure. */
+const checkOptions = (
+  options: GenerateOptions | undefined,
+  acceptance: TurnAcceptance,
+): Result<null, AiFailure> => {
+  const refusedOptions = askedOptions(options).filter(
+    (option) => !acceptance.options.includes(option),
+  );
+  if (refusedOptions.length === 0) return ok(null);
+  return err({
+    kind: "unsupported-config",
+    languages: [],
+    options: refusedOptions,
+  });
+};
+
+const checkMaxTokens = (
+  maxTokens: number | undefined,
+): Result<null, AiFailure> => {
+  if (maxTokens === undefined) return ok(null);
+  if (Number.isInteger(maxTokens) && maxTokens > 0) return ok(null);
+  return err({
+    kind: "invalid-input",
+    detail: `maxTokens must be a positive integer, got ${String(maxTokens)}`,
+  });
+};
+
 export const checkTurn = (
   input: PromptInput,
   options: GenerateOptions | undefined,
@@ -99,27 +126,11 @@ export const checkTurn = (
   const question = toQuestion(input);
   const imagesResult = checkImages(question.images ?? [], acceptance);
   if (!imagesResult.ok) return imagesResult;
-
-  const refusedOptions = askedOptions(options).filter(
-    (option) => !acceptance.options.includes(option),
-  );
-  if (refusedOptions.length > 0)
-    return err({
-      kind: "unsupported-config",
-      languages: [],
-      options: refusedOptions,
-    });
-
+  const optionsResult = checkOptions(options, acceptance);
+  if (!optionsResult.ok) return optionsResult;
   const maxTokens = options?.maxTokens;
-  if (
-    maxTokens !== undefined &&
-    !(Number.isInteger(maxTokens) && maxTokens > 0)
-  )
-    return err({
-      kind: "invalid-input",
-      detail: `maxTokens must be a positive integer, got ${String(maxTokens)}`,
-    });
-
+  const maxTokensResult = checkMaxTokens(maxTokens);
+  if (!maxTokensResult.ok) return maxTokensResult;
   const reasoning = options?.reasoning;
   return ok({
     question,

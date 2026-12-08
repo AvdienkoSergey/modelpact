@@ -7,6 +7,7 @@
 
 import { jsonSchema, type JsonSchema } from "../types/foundations.js";
 import type { Tool } from "../types/tools.js";
+import { sleep } from "../providers/fixture.js";
 
 export interface MockToolConfig {
   readonly name?: string;
@@ -51,9 +52,6 @@ const DEFAULTS = {
   reply: (input: Record<string, unknown>): string =>
     typeof input.text === "string" ? input.text : JSON.stringify(input),
 };
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
 
 export const makeMockTool = (config: MockToolConfig = {}): MockTool => {
   const reply = config.reply ?? DEFAULTS.reply;

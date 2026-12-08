@@ -9,7 +9,6 @@
  */
 
 import type {
-  Availability,
   ConnectOptions,
   GenerateRequest,
   ModelConnection,
@@ -17,19 +16,24 @@ import type {
 } from "../types/backend.js";
 import {
   err,
-  fraction,
   ok,
   tokens,
-  type Fraction,
   type JsonSchema,
   type Result,
 } from "../types/foundations.js";
 import type { AiFailure } from "../types/failures.js";
+import type { AiMessage } from "../types/messages.js";
 import type { AiProvider } from "../types/provider.js";
 import type { Tool } from "../types/tools.js";
 import { runTool } from "../helpers/tools.js";
 import { contextUsage, type ContextUsage } from "../types/usage.js";
 import { createProvider } from "./create.js";
+import {
+  reportDownload,
+  sleep,
+  toAvailability,
+  type MockAccess,
+} from "./fixture.js";
 
 export interface MockConfig {
   /**
@@ -49,7 +53,7 @@ export interface MockConfig {
    */
   readonly schemaReply?: string;
   /** Which branch `access` takes; `ready` unless said otherwise. */
-  readonly access?: "ready" | "unavailable" | "needs-download";
+  readonly access?: MockAccess;
   /** Progress to report before opening on the `needs-download` branch. */
   readonly downloadSteps?: readonly number[];
   /** Milliseconds per delta, and per download step. Zero would make "while the first runs" untestable. */
@@ -83,6 +87,22 @@ const countTokens = (text: string): number => {
 };
 
 /**
+ * Charged at open, as a real backend charges a transcript it was handed, and
+ * the tools with it: the spec loads them into the window at create.
+ */
+const countOpeningTokens = (
+  history: readonly AiMessage[],
+  tools: readonly Tool[],
+): number => {
+  const historyTokens = history.map((message) => countTokens(message.content));
+  const toolTokens = tools.map((tool) =>
+    countTokens(`${tool.name} ${tool.description}`),
+  );
+  const counts = [...historyTokens, ...toolTokens];
+  return counts.reduce((sum, count) => sum + count, 0);
+};
+
+/**
  * One delta is one token here, which is what makes `maxTokens` reachable
  * without a tokenizer: the answer stops after that many deltas and says so.
  */
@@ -97,16 +117,13 @@ const cutToMaxTokens = (
   return answerParts.slice(0, maxTokens);
 };
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 class MockModel implements ModelConnection {
   readonly #contextWindow: number;
   readonly #reply: (input: string) => readonly string[];
   readonly #schemaReply: string | undefined;
   readonly #delayMs: number;
   readonly #tools: readonly Tool[];
-  #usedTokens = 0;
+  #usedTokens: number;
 
   constructor(config: MockConfig, options: ConnectOptions) {
     this.#contextWindow = config.contextWindow ?? DEFAULTS.contextWindow;
@@ -114,14 +131,10 @@ class MockModel implements ModelConnection {
     this.#schemaReply = config.schemaReply;
     this.#delayMs = config.delayMs ?? DEFAULTS.delayMs;
     this.#tools = options.request.tools ?? [];
-    // Charged at open, as a real backend charges a transcript it was handed,
-    // and the tools with it: the spec loads them into the window at create.
-    for (const message of options.session.history ?? []) {
-      this.#usedTokens += countTokens(message.content);
-    }
-    for (const tool of this.#tools) {
-      this.#usedTokens += countTokens(`${tool.name} ${tool.description}`);
-    }
+    this.#usedTokens = countOpeningTokens(
+      options.session.history ?? [],
+      this.#tools,
+    );
   }
 
   readonly generateStream = async (
@@ -202,28 +215,6 @@ class MockModel implements ModelConnection {
   }
 }
 
-const getAvailability = (config: MockConfig): Availability => {
-  if (config.access === "unavailable") {
-    return { kind: "unavailable", reason: { kind: "unsupported" } };
-  }
-  if (config.access === "needs-download") {
-    return { kind: "needs-download", started: false };
-  }
-  return { kind: "ready" };
-};
-
-const reportDownload = async (
-  steps: readonly number[],
-  delayMs: number,
-  reportProgress: (loaded: Fraction) => void,
-): Promise<void> => {
-  for (const step of steps) {
-    await sleep(delayMs);
-    const progress = fraction(step);
-    if (progress !== null) reportProgress(progress);
-  }
-};
-
 const connectMock = async (
   config: MockConfig,
   options: ConnectOptions,
@@ -246,7 +237,7 @@ export function makeMockProvider(config: MockConfig = {}): AiProvider {
     tools: true,
     // `reasoning` is honoured by a model that never reasons either way.
     options: ["maxTokens", "reasoning"],
-    availability: () => getAvailability(config),
+    availability: () => toAvailability(config.access),
     connect: (options) => connectMock(config, options),
   };
   return createProvider(backend);

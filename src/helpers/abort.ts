@@ -6,6 +6,9 @@
 
 import type { AiFailure } from "../types/failures.js";
 
+/** Read through a call: to the checker `signal.aborted` is a constant across an `await`, and it is not. */
+export const isAborted = (signal: AbortSignal): boolean => signal.aborted;
+
 export function abortFailure(signal: AbortSignal): AiFailure {
   const reason: unknown = signal.reason;
   return {

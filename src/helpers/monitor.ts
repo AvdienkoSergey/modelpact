@@ -18,6 +18,9 @@
 import type { Fraction } from "../types/foundations.js";
 import type { DownloadMonitor } from "../types/session.js";
 
+/** Progress for the `ready` branch, where there is nothing to download. */
+export const ignoreProgress = (): void => undefined;
+
 export const DOWNLOAD_PROGRESS = "downloadprogress";
 
 /**
@@ -76,3 +79,16 @@ export class ProgressMonitor extends EventTarget implements DownloadMonitor {
     this.dispatchEvent(new DownloadProgressEvent(loaded));
   }
 }
+
+/**
+ * Hands the caller a fresh monitor and returns the reporter that feeds it.
+ * Call it before the first await: subscribing after the promise settles is
+ * subscribing after the download.
+ */
+export const subscribeProgress = (
+  subscribe: (monitor: DownloadMonitor) => void,
+): ((loaded: Fraction) => void) => {
+  const monitor = new ProgressMonitor();
+  subscribe(monitor);
+  return (loaded) => monitor.report(loaded);
+};
