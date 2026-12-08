@@ -8,7 +8,7 @@
 ![node: ≥22](https://img.shields.io/badge/node-%E2%89%A522-339933)
 [![license: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-**English** · [Русский](README.ru.md)
+📖 Есть версия на русском: [README.ru.md](README.ru.md)
 
 **One plug for every AI model.**
 

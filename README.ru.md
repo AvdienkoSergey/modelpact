@@ -8,7 +8,7 @@
 ![node: ≥22](https://img.shields.io/badge/node-%E2%89%A522-339933)
 [![license: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-[English](README.md) · **Русский**
+📖 Read in English: [README.md](README.md)
 
 **Один штекер для любой ИИ-модели.**
 
