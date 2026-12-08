@@ -1,16 +1,14 @@
 /**
- * A session is idle, generating, or closed: one cell, not three flags.
+ * A session is idle, generating, or closed: one value, not three flags.
  *
- * A `running` name beside an `aborted` signal beside a `disposed` boolean lets
- * every combination compile — closed but busy, a turn with no signal to end
- * it, an `end()` from a turn abandoned two turns ago freeing the one running
- * now. Here the phase is a union, the running phase carries the signal that
- * ends it, and it is its own token: `end` compares identity, so a stale hook
- * has nothing to free.
+ * Why: separate flags (a `running` name, an `aborted` signal, a `disposed`
+ * boolean) let every mix compile — closed but busy, a turn with no signal to
+ * end it, an `end()` from an old turn freeing the one that runs now. Here the
+ * phase is a union, and the running phase carries the signal that ends it. The
+ * turn is its own token: `end` compares identity, so an old hook frees nothing.
  *
- * Shared rather than written per provider, for the reason `overflow.ts` is
- * shared: the contract suite would see each one refuse and never notice they
- * refuse different things.
+ * Shared, not written per provider: the contract suite would see each one
+ * refuse and would not notice that they refuse different things.
  */
 
 import { err, ok, type Result } from "../types/foundations.js";
@@ -72,8 +70,8 @@ export function createSessionLifetime(): SessionLifetime {
           return err(busyFailure(phase.turn.callName));
         case "idle": {
           // The caller's own signal, not the linked one: its reason is the one
-          // worth reporting, and linking an aborted signal only to read it back
-          // is work for nothing.
+          // to report, and linking an aborted signal only to read it back is
+          // wasted work.
           if (signal?.aborted === true) return err(abortFailure(signal));
           const abortController = new AbortController();
           const turn = {
@@ -94,8 +92,8 @@ export function createSessionLifetime(): SessionLifetime {
 
     close: () => {
       if (phase.kind === "closed") return "already-closed";
-      // Moved before the abort: the listeners run synchronously, and one of
-      // them reaching back in must find a closed session rather than this one.
+      // Set before the abort: listeners run synchronously, and one that calls
+      // back into the session must find it closed.
       const previousPhase = phase;
       phase = { kind: "closed" };
       if (previousPhase.kind === "generating")

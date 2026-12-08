@@ -18,7 +18,7 @@ export type ContextUsage =
       readonly remaining: Tokens;
     };
 
-/** Which of the three a measurement is, under a name; as `AccessKind` in `./session.ts`. */
+/** The usage kinds under a name; see `AccessKind` in `./session.ts` for why a type. */
 export type UsageKind = ContextUsage["kind"];
 
 /** The checked way to build one: no fractional total, no negative `remaining`. */
@@ -28,8 +28,8 @@ export function contextUsage(used: Tokens, total: number): ContextUsage {
   // — but "minus three tokens left" is not a value worth carrying.
   const remaining = tokens(Math.max(0, total - used));
   const totalTokens = tokens(total);
-  // A fractional or negative total means the API returned something
-  // unexpected; saying "unknown" beats inventing a number.
+  // A fractional or negative total is junk from the API: report `unknown`
+  // rather than invent a number.
   if (totalTokens === null || remaining === null) return { kind: "unknown" };
   return { kind: "bounded", used, total: totalTokens, remaining };
 }

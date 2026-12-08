@@ -1,10 +1,9 @@
 /**
- * Every call into the library the demo makes, in one place.
+ * All of the demo's calls into the library, in one React hook.
  *
- * The shape it settles on: a session is a resource, not state, so it lives in
- * a ref and is closed by the effect that opened it. What React renders comes
- * from `session.history()` after each turn, which is also what goes to storage
- * — one record, not two.
+ * A session is a resource, not state: it lives in a ref and is closed by the
+ * effect that opened it. What React shows comes from `session.history()` after
+ * each turn, and the same value goes to storage — one record, not two.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,10 +65,10 @@ const toOpening = (sessionResult: Result<AiSession, AiFailure>): Opening =>
 /**
  * Every branch of `ModelAccess`, behind one call.
  *
- * `needs-download` is not opened unasked. On the mock it costs a few hundred
- * milliseconds, but on Chrome's built-in model it is gigabytes, and a person
- * changing a dropdown has not agreed to that. The monitor is subscribed before
- * anything is awaited, which the callback shape is what enforces.
+ * `needs-download` is not opened until the user asks. On the mock it costs a
+ * few hundred milliseconds; on Chrome's built-in model it is gigabytes, and
+ * changing a dropdown is not a yes to that. The callback shape makes sure the
+ * monitor is subscribed before anything is awaited.
  */
 async function openSession(
   providerName: ProviderName,
@@ -79,9 +78,8 @@ async function openSession(
   onAccess: (kind: AccessKind) => void,
   onProgress: (progress: number) => void,
 ): Promise<Opening> {
-  // Tools are part of the request, so the answer to "is there a model" is an
-  // answer about a model that can run them — and a backend without a tool
-  // protocol says `unavailable` here rather than opening without them.
+  // Tools are part of the request: a backend without a tool protocol answers
+  // `unavailable` here instead of opening without them.
   const modelAccess = await PROVIDERS[providerName].access(
     tools.length === 0 ? {} : { tools },
   );
@@ -103,7 +101,7 @@ async function openSession(
   return toOpening(await modelAccess.open({ history }));
 }
 
-/** The same tool, with what it says written down as it says it. */
+/** The same tool, plus a note of each answer it gives. */
 const noteCalls = (tool: Tool, onCall: (note: ToolNote) => void): Tool => ({
   ...tool,
   execute: async (input, signal) => {
@@ -131,8 +129,8 @@ export function useChat(
   const [awaitingDownload, setAwaitingDownload] = useState(false);
   const [openedWithTools, setOpenedWithTools] = useState(false);
   const [toolNotes, setToolNotes] = useState<readonly ToolNote[]>([]);
-  // The name it was granted for, not a flag: switching backends cannot carry
-  // an answer given about a different one.
+  // The provider the download was allowed for, not a flag: a yes for one
+  // backend does not carry over to another.
   const [downloadAllowedFor, setDownloadAllowedFor] =
     useState<ProviderName | null>(null);
   const [ready, setReady] = useState(false);
@@ -152,8 +150,7 @@ export function useChat(
     setToolNotes([]);
     setOverflowed(false);
     setFailure(null);
-    // The old session's meter belongs to the old session; leaving it up reads
-    // as a measurement of the one being opened.
+    // Clear the old session's meter, or it reads as the new session's.
     setUsage({ kind: "unknown" });
 
     void (async () => {
@@ -176,8 +173,8 @@ export function useChat(
       );
       setDownloadProgress(null);
       if (!isLive) {
-        // Unmounted while opening, or the effect re-ran: this session belongs
-        // to nobody, and leaving it open would leave its backend open too.
+        // Unmounted while opening, or the effect re-ran: nobody owns this
+        // session, so close it, or its backend stays open too.
         if (opening.kind === "opened") opening.session.close();
         return;
       }
@@ -245,8 +242,8 @@ export function useChat(
       } finally {
         setStreamingAnswer(null);
         turnRef.current = null;
-        // The record is the library's answer to what happened, so it is read
-        // rather than assembled here: an interrupted turn is simply not in it.
+        // Read the record from the library, do not build it here: an
+        // interrupted turn is not in it.
         const nextRecord = currentSession.history();
         setRecord(nextRecord);
         setUsage(currentSession.usage());

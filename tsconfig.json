@@ -9,10 +9,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
-    // The four below are on top of the usual strict set, and the contract
-    // rests on them. The first is load-bearing: without it `{ system:
-    // undefined }` passes as SessionOptions and every invariant that rests on
-    // an absent optional field falls apart.
+    // On top of the usual strict set; the contract rests on them. The first
+    // matters most: without it `{ system: undefined }` passes as
+    // SessionOptions, and every rule built on an absent optional field breaks.
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
@@ -24,15 +23,14 @@
     "verbatimModuleSyntax": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
-    // Listed rather than auto-discovered, and down to one entry: nothing here
-    // talks to the platform any more, and the one place these declarations are
-    // still read is case 10 of `src/types.test-d.ts`, where the contract's
-    // `DownloadMonitor` is proved to be satisfied by the browser's own
-    // `CreateMonitor`. "node" is deliberately absent, so nothing in `src`
-    // reaches for `process` by accident.
+    // Listed, not auto-discovered. Nothing in `src` talks to the platform; the
+    // only reader of these declarations is `platformMonitor` in
+    // `src/types.test-d.ts`, which proves the browser's `CreateMonitor`
+    // satisfies `DownloadMonitor`. "node" is absent on purpose, so nothing in
+    // `src` uses `process` by accident.
     "types": ["dom-chromium-ai"]
-    // No "skipLibCheck": one third-party declaration file, and reading it is
-    // free — a version of it that stopped compiling would be worth knowing.
+    // No "skipLibCheck": checking the one third-party declaration file costs
+    // nothing, and we want to know if a new version stops compiling.
   },
   "include": ["src"]
 }

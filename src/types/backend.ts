@@ -1,11 +1,10 @@
 /**
  * What a backend supplies; `../lifecycle` turns it into an `AiProvider`.
  *
- * The contract's runtime guarantees — one generation at a time, an abort that
- * leaves the session open, a close that refuses everything after it, an
- * overflow that fires once — are implemented once, in `../lifecycle/01_access.ts`
- * through `05_close.ts`. A backend never sees them: it says what the model is
- * and how to talk to it, and the order of calls is the lifecycle's business.
+ * The runtime guarantees (one generation at a time, an abort that leaves the
+ * session open, a close that refuses everything after it, an overflow that
+ * fires once) live once, in `../lifecycle/01_access.ts` through `05_close.ts`.
+ * A backend only says what the model is and how to talk to it.
  */
 
 import type { Fraction, JsonSchema, Result } from "./foundations.js";
@@ -41,9 +40,9 @@ export interface GenerateRequest {
   readonly signal: AbortSignal;
   readonly schema?: JsonSchema;
   /**
-   * Every completed turn before this one, starting from what `connect` was
-   * handed; `input` is not in it. A backend that keeps its own record, as the
-   * Prompt API does, ignores this — a stateless one sends it whole.
+   * Every completed turn before this one, starting from what `connect` got;
+   * `input` is not in it. A backend with its own record (the Prompt API)
+   * ignores this; a stateless one sends it whole.
    */
   readonly history: readonly AiMessage[];
   /**
@@ -57,10 +56,10 @@ export interface GenerateRequest {
   /** Present only for a backend that lists `reasoning` in `options`. */
   readonly reasoning?: boolean;
   /**
-   * Say that the answer stopped for want of tokens rather than because the
-   * model ended it. Idempotent; a turn of several rounds that is cut in any of
-   * them is cut. The lifecycle records it on the answer when the turn
-   * completes, and forgets it when the turn does not.
+   * Say that the answer stopped for lack of tokens, not because the model
+   * ended it. Idempotent; a turn of several rounds is cut if any round is.
+   * The lifecycle records it on the answer if the turn completes, and drops
+   * it if not.
    */
   readonly reportTruncated: () => void;
 }
@@ -86,16 +85,15 @@ export interface ModelBackend {
   /** What the model can be asked for; a request outside it is refused before `availability` runs. */
   readonly modalities: readonly Modality[];
   /**
-   * True for a backend whose transport executes tools, itself or through the
-   * platform. Absent or false, a request carrying tools is refused before
-   * `availability` runs, the way an unserved modality is.
+   * True when the transport executes tools, itself or through the platform.
+   * Absent or false, a request with tools is refused before `availability`
+   * runs, as an unserved modality is.
    */
   readonly tools?: boolean;
   /**
-   * The per-turn options this backend honours. One a call asks for and this
-   * does not list fails the turn with `unsupported-config` before the backend
-   * sees it, so a backend written before an option existed refuses it rather
-   * than ignoring it.
+   * The per-turn options this backend honours. An unlisted one fails the turn
+   * with `unsupported-config` before the backend sees it, so a backend written
+   * before an option existed refuses it rather than ignore it.
    */
   readonly options?: readonly GenerateOption[];
   readonly availability: (

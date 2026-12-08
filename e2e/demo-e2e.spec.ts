@@ -1,25 +1,24 @@
 /**
- * The contract through a real consumer: the demo in `demo/`, in a browser.
+ * Checks the contract through a real app: the demo in `demo/`, in a browser.
  *
- * Everything here is a promise from `src/types` seen from the outside — a
- * stream arriving in pieces, an abort that leaves the session open, a record
- * that only completed turns reach, an overflow that fires once. The vitest
- * suites assert the same things against the mock directly; this one asserts
- * they survive a bundler, React, and a person clicking.
+ * Each spec is a promise from `src/types` seen from outside: a stream that
+ * arrives in pieces, an abort that leaves the session open, a record with only
+ * completed turns, an overflow that fires once. The vitest suites check the
+ * same against the mock directly; these check that the promises survive a
+ * bundler, React and a person clicking.
  *
- * Nothing here reaches a model, and that is the point: every spec runs on any
- * machine, with no daemon, no browser model and no GPU. The transports have
- * their own repository and their own browser suite, where a spec that skips
- * without a daemon belongs.
+ * No spec reaches a model, so all of them run on any machine — no daemon, no
+ * browser model, no GPU. Specs that need a real model live with the
+ * transports, in their own repository.
  *
- * `playwright.config.ts` boots the demo, so there is nothing to start by hand.
+ * `playwright.config.ts` starts the demo; there is nothing to start by hand.
  */
 
 import { expect, test as base, type Page } from "@playwright/test";
 
 const test = base.extend<{ errors: string[] }>({
-  // Auto, so every spec below carries it: nothing on the page threw, and
-  // nothing was logged as an error, during any of them.
+  // Auto, so it runs with every spec: nothing on the page threw or logged an
+  // error.
   errors: [
     async ({ page }, use) => {
       const errors: string[] = [];
@@ -65,9 +64,8 @@ test("the answer arrives in pieces, and the finished turn is the record", async 
   await sendButton(page).click();
   await expect(stopButton(page)).toBeVisible();
 
-  // Read it partway: a stream is only a stream if there is a shorter prefix.
-  // Waiting for a few words rather than for the element — it renders an
-  // ellipsis until the first delta lands, and that is a prefix of nothing.
+  // Read it partway: a stream must show a shorter prefix first. Wait for a few
+  // words, not for the element — it shows "…" until the first delta arrives.
   await page.waitForFunction(
     () => (document.querySelector(".streaming")?.textContent ?? "").length > 20,
   );
@@ -93,7 +91,7 @@ test("stopping mid-answer keeps the words out of the record and the session open
   await expect(page.getByText(/not in the record/)).toBeVisible();
   await expect(messages(page)).toHaveCount(0);
 
-  // The session survived it, which is the other half of the promise.
+  // The session is still open after the abort.
   await ask(page, "and again");
   await expect(messages(page)).toHaveCount(2);
 });
@@ -135,8 +133,7 @@ test("a window too narrow for the conversation says so once", async ({
   await expect(notice).toHaveCount(0);
 
   await ask(page, "two");
-  // Once, and once only: the window does not un-overflow, and every turn after
-  // the first is over the same line.
+  // Once only: every later turn is over the same line.
   await expect(notice).toHaveCount(1);
   await ask(page, "three");
   await expect(notice).toHaveCount(1);
@@ -146,8 +143,8 @@ test("weights are not fetched until someone says to", async ({ page }) => {
   await page.selectOption("select", "mock-download");
   await expect(chip(page)).toHaveText("fetching weights");
 
-  // Nothing has been downloaded and nothing can be asked: the branch stops
-  // here on purpose, because on a real backend this is gigabytes.
+  // Nothing is downloaded and nothing can be asked until the user agrees: on a
+  // real backend this is gigabytes.
   const consent = page.getByRole("button", { name: "Download them" });
   await expect(consent).toBeVisible();
   await expect(sendButton(page)).toBeDisabled();
@@ -160,13 +157,12 @@ test("weights are not fetched until someone says to", async ({ page }) => {
 });
 
 /**
- * A tool, the mock from `modelpact/tools` with the page's title behind it,
- * through the whole stack: the request carries it, the session opens with it,
- * the mock calls it when its name is in the message, and what it said — this
- * very page's title — is the end of the answer. The
- * chip is what says the open session is the one with the tool: the box
- * changes first, and a message sent before the reopen would go to the old
- * session, which has none.
+ * A tool through the whole stack: the request carries it, the session opens
+ * with it, the mock calls it when the message names it, and its answer (this
+ * page's title) ends the reply.
+ *
+ * Wait for the chip, not the checkbox: the checkbox changes first, and a
+ * message sent before the reopen goes to the old session, which has no tool.
  */
 test("a tool reads the page, and the answer carries what it read", async ({
   page,

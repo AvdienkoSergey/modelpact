@@ -4,11 +4,10 @@ import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
 
 export default defineConfig(
-  // Vendored MDN copies and build output are not ours to lint. `demo/` joins
-  // them: it has its own tsconfig, so the type-aware rules here read it
-  // without types and report on what they cannot see — a `let` set from a
-  // cleanup closure comes back as "always falsy". `npm run demo:check` is what
-  // checks it.
+  // MDN copies and build output are not ours to lint. `demo/` has its own
+  // tsconfig, so the type-aware rules here read it without types and report
+  // false errors — a `let` set from a cleanup closure comes back as "always
+  // falsy". `npm run demo:check` checks it instead.
   { ignores: ["dist/**", "demo/**", "docs/**"] },
   {
     files: ["**/*.ts", "**/*.js"],
@@ -33,8 +32,8 @@ export default defineConfig(
         "error",
         { ignoreArrowShorthand: true },
       ],
-      // A number in a template literal needs no ceremony; the rule is aimed at
-      // objects that stringify to "[object Object]".
+      // A number in a template literal is safe; the rule is for objects that
+      // become "[object Object]".
       "@typescript-eslint/restrict-template-expressions": [
         "error",
         { allowNumber: true },
@@ -55,10 +54,10 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
   {
-    // A type-level test is a file whose point is to contain type errors: every
-    // line under a `@ts-expect-error` has type `error`, and the type-aware
-    // rules read that as unsafe. Turning them off here costs nothing — `tsc`
-    // is what actually checks this file, and TS2578 is what makes it a test.
+    // A type-level test is full of type errors on purpose: every line under a
+    // `@ts-expect-error` has type `error`, and the type-aware rules read that
+    // as unsafe. Turning them off costs nothing — `tsc` checks this file, and
+    // TS2578 (an unused `@ts-expect-error`) is what makes it a test.
     files: ["**/*.test-d.ts"],
     rules: {
       "@typescript-eslint/no-unsafe-call": "off",

@@ -1,6 +1,8 @@
 /**
- * Stage three: a connected model becomes an `AiSession` with the lifecycle's
- * closures on it. `SessionState` is what those closures share from here on.
+ * Stage three: a connected model becomes an `AiSession`.
+ *
+ * The session's calls are closures over one `SessionState`; the later stages
+ * read and change it.
  */
 
 import { abortFailure } from "../helpers/abort.js";

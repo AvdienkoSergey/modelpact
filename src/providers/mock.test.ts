@@ -1,9 +1,8 @@
 /**
- * The contract suite against the one provider with nothing behind it.
+ * The contract suite against the mock provider, the one run that never skips.
  *
- * All four scenarios can be staged here, which is the point: this run is the
- * only one that never skips, so a skip anywhere else is a property of that
- * backend rather than a hole in the suite.
+ * Every scenario can be staged here. So a skip in another backend's run is a
+ * property of that backend, not a hole in the suite.
  */
 
 import { describe, expect, test } from "vitest";

@@ -1,6 +1,6 @@
 {
-  // The demo's own, not the library's: React code under the library's extra
-  // strictness spends its time on ceremony rather than on showing the API.
+  // The demo's own, not the library's: under the library's extra strictness,
+  // React code fills up with type noise and hides the API it shows.
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["dom", "dom.iterable", "esnext"],
@@ -14,9 +14,8 @@
     "noEmit": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    // No ambient types for the Prompt API on purpose: the published
-    // declarations must not need them, and this is one of the places that
-    // would show if they did.
+    // No ambient Prompt API types, on purpose: the published declarations
+    // must not need them, and `npm run demo:check` fails if they do.
     "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"]

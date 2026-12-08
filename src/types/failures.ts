@@ -6,19 +6,18 @@ import type { ContextUsage } from "./usage.js";
 // opening paren, where it reads as a doc for the whole intersection.
 // prettier-ignore
 /**
- * The contract's failure vocabulary: any refusal from any provider — browser,
- * a daemon, the mock — is one of these kinds.
+ * The contract's failure vocabulary: any refusal from any provider (browser,
+ * daemon, mock) is one of these kinds.
  *
- * The set is cut by the caller's next move, not by exception name: kinds merge
- * where the reaction would be the same and split where it differs, even when
- * the spec throws one exception for both (`unsupported-config` vs
- * `unsupported-input`). The mechanical name-to-kind mapping lives in
- * `failureFromError`; the kinds with no spec exception behind them (`unsupported`,
- * `busy`, `unknown`) say so in their own docs below.
+ * Kinds follow the caller's next move, not the exception name: they merge
+ * where the reaction is the same and split where it differs, even when the
+ * spec throws one exception for both (`unsupported-config` vs
+ * `unsupported-input`). The name-to-kind mapping is `failureFromError`.
+ * `unsupported`, `busy` and `unknown` have no spec exception behind them.
  *
- * Each failure carries exactly the data its kind implies. `cause` is factored
- * into an intersection to avoid repeating it; narrowing on `kind` still works
- * through that, which `src/types.test-d.ts` checks.
+ * Each failure carries only the data its kind implies. `cause` sits in an
+ * intersection so it is written once; narrowing on `kind` still works
+ * (`src/types.test-d.ts` checks it).
  */
 export type AiFailure = { readonly cause?: unknown } & (
   /** No such API in this runtime. */
@@ -46,8 +45,8 @@ export type AiFailure = { readonly cause?: unknown } & (
    */
   | { readonly kind: "unsupported-input"; readonly detail: string }
   /**
-   * `QuotaExceededError`: usage passed the window. Retrying without trimming
-   * history will fail again, hence the measurement travels along.
+   * `QuotaExceededError`: usage passed the window. A retry without trimming
+   * history fails again, so the measurement comes with it.
    */
   | { readonly kind: "context-overflow"; readonly usage: ContextUsage }
   /** Explicit abort, or a call on a closed session — the spec throws `AbortError` for both. */
@@ -58,13 +57,12 @@ export type AiFailure = { readonly cause?: unknown } & (
   | { readonly kind: "invalid-state"; readonly detail: string }
   /**
    * A generation is already running on this session; `detail` names the call
-   * holding it. Its own kind rather than a shade of `invalid-state`: the spec
-   * spends that one on a single condition (the document is not fully active),
-   * and the caller's move differs — wait, or open a second session.
+   * holding it. Not `invalid-state`: the spec uses that for one condition (the
+   * document is not fully active), and the caller's move differs here: wait,
+   * or open a second session.
    *
-   * Not a spec exception: the spec says nothing about two `prompt()` calls at
-   * once, and points at `clone()` for work meant to run in parallel. A
-   * provider here has to serialize instead.
+   * The spec says nothing about two `prompt()` calls at once and points at
+   * `clone()` for parallel work; a provider here serializes instead.
    */
   | { readonly kind: "busy"; readonly detail: string }
   /** The browser's own catch-all (`OperationError`). */
@@ -78,9 +76,8 @@ export type FailureKind = AiFailure["kind"];
 /**
  * Where thrown exceptions enter the vocabulary: whatever a provider caught
  * becomes an `AiFailure`, mapped by DOMException name. This is the generic
- * half of the mapping — a provider that knows the call site refines what a
- * name alone cannot say (see the `NotSupportedError` and
- * `QuotaExceededError` branches).
+ * half; a provider that knows the call site refines what a name cannot say
+ * (see the `NotSupportedError` and `QuotaExceededError` branches).
  *
  * Matches on `error.name` rather than `instanceof DOMException`, because the
  * spec throws a plain `TypeError` that the latter would miss. The trade-off is
@@ -132,13 +129,13 @@ export function failureFromError(error: unknown): AiFailure {
 }
 
 /**
- * For the boundaries where throwing is unavoidable — React error boundaries,
- * tests. Inside the adapter, failures travel as values.
+ * A failure as a throw, for places where a value cannot go: a stream error,
+ * React error boundaries, tests. Elsewhere failures travel as values.
  */
 export class AiError extends Error {
   constructor(readonly failure: AiFailure) {
-    // Only the kind: the details are in `failure`, and restating them as a
-    // string would create a second version of the truth.
+    // Only the kind: the details are in `failure`, and a copy in the message
+    // could disagree with it.
     super(failure.kind, { cause: failure.cause });
     this.name = "AiError";
   }

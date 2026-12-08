@@ -21,8 +21,8 @@ describe("provider registry", () => {
   });
 
   test("inherited names are not registered names", () => {
-    // `in` would say yes to both, which is how a saved string turns into a
-    // function nobody put in the registry.
+    // `in` says yes to both, and a saved string becomes a function nobody put
+    // in the registry.
     expect(findProviderName(PROVIDERS, "toString")).toBeNull();
     expect(findProviderName(PROVIDERS, "__proto__")).toBeNull();
   });

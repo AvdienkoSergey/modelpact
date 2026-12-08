@@ -1,20 +1,22 @@
 /**
  * A tool with nothing behind it: words in, words out, and a record of every
- * call. The counterpart of the mock provider — the contract's fixture on the
- * tool side, for a suite that needs a call to have happened and a demo that
- * needs one to show.
+ * call.
+ *
+ * Why: the contract suite needs a call to have happened, and the demo needs
+ * one to show. It is the tool-side match of the mock provider.
  */
 
 import { jsonSchema, type JsonSchema } from "../types/foundations.js";
 import type { Tool } from "../types/tools.js";
+import { sleep } from "../providers/fixture.js";
 
 export interface MockToolConfig {
   readonly name?: string;
   readonly description?: string;
   readonly inputSchema?: JsonSchema;
   /**
-   * What the tool says for an input. Throwing here is the way to stage a tool
-   * that breaks: the contract turns it into a failed turn naming the tool.
+   * What the tool says for an input. Throw here to stage a broken tool: the
+   * turn fails with `failed` naming the tool.
    */
   readonly reply?: (input: Record<string, unknown>) => string;
   /** Milliseconds before answering; zero would make "while a tool runs" unreachable. */
@@ -27,7 +29,7 @@ export interface MockToolCall {
   readonly aborted: boolean;
 }
 
-/** The record is the whole reason a mock exists; `calls` is the tool's `history()`. */
+/** A tool that records every call it gets. */
 export interface MockTool extends Tool {
   readonly calls: () => readonly MockToolCall[];
 }
@@ -51,9 +53,6 @@ const DEFAULTS = {
   reply: (input: Record<string, unknown>): string =>
     typeof input.text === "string" ? input.text : JSON.stringify(input),
 };
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
 
 export const makeMockTool = (config: MockToolConfig = {}): MockTool => {
   const reply = config.reply ?? DEFAULTS.reply;

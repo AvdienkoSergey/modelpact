@@ -1,16 +1,17 @@
 /**
- * The embedder's lifecycle, all of it: access, download, open, embed, close.
- * Small enough for one file, where a session's took five, because there is no
- * turn to hold and no transcript to keep.
+ * The embedder's whole lifecycle: access, download, open, embed, close.
  *
  * What it guarantees around a backend: a closed embedder refuses, an abort
  * fails the call, an empty list never reaches the model, and an answer with
- * the wrong number of vectors or vectors of different lengths is a failure
- * rather than a list the caller would pair with the wrong texts.
+ * the wrong number of vectors, or vectors of different lengths, is a failure —
+ * not a list the caller would pair with the wrong texts.
+ *
+ * One file, unlike the session's stages (`01_access.ts`–`05_close.ts`): there
+ * is no turn to hold and no transcript to keep.
  */
 
-import { abortFailure, linkSignals } from "../helpers/abort.js";
-import { ProgressMonitor } from "../helpers/monitor.js";
+import { abortFailure, isAborted, linkSignals } from "../helpers/abort.js";
+import { ignoreProgress, subscribeProgress } from "../helpers/monitor.js";
 import { err, ok, type Fraction, type Result } from "../types/foundations.js";
 import { failureFromError, type AiFailure } from "../types/failures.js";
 import type {
@@ -28,10 +29,16 @@ const CLOSED_FAILURE: AiFailure = {
   reason: "the embedder is closed",
 };
 
-const ignoreProgress = (): void => undefined;
-
-/** A function and not a property read: the compiler narrows `aborted` across an `await` it cannot see through. */
-const isClosed = (closeSignal: AbortSignal): boolean => closeSignal.aborted;
+/** What is wrong with one row against the length of the first, or null. */
+const findRowFault = (
+  row: readonly number[],
+  length: number,
+): string | null => {
+  if (row.length !== length)
+    return `vectors of different lengths: ${length} and ${row.length}`;
+  if (!row.every(Number.isFinite)) return "a vector holds a non-number";
+  return null;
+};
 
 /** The backend's numbers as the caller gets them, or what is wrong with them. */
 const toVectors = (
@@ -46,18 +53,41 @@ const toVectors = (
   const length = rows[0]?.length ?? 0;
   if (length === 0)
     return err({ kind: "failed", detail: "the model returned empty vectors" });
-  const vectors: Float32Array[] = [];
   for (const row of rows) {
-    if (row.length !== length)
-      return err({
-        kind: "failed",
-        detail: `vectors of different lengths: ${length} and ${row.length}`,
-      });
-    if (!row.every(Number.isFinite))
-      return err({ kind: "failed", detail: "a vector holds a non-number" });
-    vectors.push(Float32Array.from(row));
+    const fault = findRowFault(row, length);
+    if (fault !== null) return err({ kind: "failed", detail: fault });
   }
+  const vectors = rows.map((row) => Float32Array.from(row));
   return ok(vectors);
+};
+
+/** The backend's `embed`, with a throw turned into a failure. */
+const callEmbed = async (
+  connection: EmbeddingConnection,
+  texts: readonly string[],
+  signal: AbortSignal,
+): Promise<Result<readonly (readonly number[])[], AiFailure>> => {
+  try {
+    return await connection.embed([...texts], signal);
+  } catch (error) {
+    return err(failureFromError(error));
+  }
+};
+
+/** The backend's `connect`, with a throw turned into a failure. */
+const callConnect = async (
+  backend: EmbeddingBackend,
+  options: EmbedderOptions | undefined,
+  reportProgress: (progress: Fraction) => void,
+): Promise<Result<EmbeddingConnection, AiFailure>> => {
+  try {
+    return await backend.connect({
+      reportProgress,
+      ...(options?.signal === undefined ? {} : { signal: options.signal }),
+    });
+  } catch (error) {
+    return err(failureFromError(error));
+  }
 };
 
 const embedWith = async (
@@ -66,20 +96,15 @@ const embedWith = async (
   texts: readonly string[],
   options?: EmbedOptions,
 ): Promise<Result<readonly Float32Array[], AiFailure>> => {
-  if (isClosed(closeSignal)) return err(CLOSED_FAILURE);
+  if (isAborted(closeSignal)) return err(CLOSED_FAILURE);
   if (options?.signal?.aborted === true)
     return err(abortFailure(options.signal));
   if (texts.length === 0) return ok([]);
   const signal = linkSignals(closeSignal, options?.signal);
-  let rowsResult: Result<readonly (readonly number[])[], AiFailure>;
-  try {
-    rowsResult = await connection.embed([...texts], signal);
-  } catch (error) {
-    rowsResult = err(failureFromError(error));
-  }
-  // An abort wins over whatever the backend made of it: the caller asked for
-  // nothing more, and a late answer is not one to hand over.
-  if (isClosed(closeSignal)) return err(CLOSED_FAILURE);
+  const rowsResult = await callEmbed(connection, texts, signal);
+  // An abort wins over the backend's result: the caller does not want it any
+  // more, and a late answer is not returned.
+  if (isAborted(closeSignal)) return err(CLOSED_FAILURE);
   if (signal.aborted) return err(abortFailure(signal));
   if (!rowsResult.ok) return rowsResult;
   return toVectors(texts, rowsResult.value);
@@ -92,15 +117,7 @@ const openEmbedder = async (
 ): Promise<Result<Embedder, AiFailure>> => {
   if (options?.signal?.aborted === true)
     return err(abortFailure(options.signal));
-  let connectionResult: Result<EmbeddingConnection, AiFailure>;
-  try {
-    connectionResult = await backend.connect({
-      reportProgress,
-      ...(options?.signal === undefined ? {} : { signal: options.signal }),
-    });
-  } catch (error) {
-    return err(failureFromError(error));
-  }
+  const connectionResult = await callConnect(backend, options, reportProgress);
   if (!connectionResult.ok) return connectionResult;
   const connection = connectionResult.value;
   const closeController = new AbortController();
@@ -132,12 +149,8 @@ const checkEmbeddingAccess = async (
         kind: "needs-download",
         started: availability.started,
         open: (subscribe, options) => {
-          const monitor = new ProgressMonitor();
-          // Before the first await, as for a session.
-          subscribe(monitor);
-          return openEmbedder(backend, options, (loaded) =>
-            monitor.report(loaded),
-          );
+          const reportProgress = subscribeProgress(subscribe);
+          return openEmbedder(backend, options, reportProgress);
         },
       };
   }

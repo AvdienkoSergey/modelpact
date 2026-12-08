@@ -37,8 +37,8 @@ interface TurnHooks {
 }
 
 /**
- * The one place a turn counts: the record and the meter move together, so a
- * turn that reached here is in both and one that did not is in neither.
+ * The one place a turn counts: the transcript and usage change together, so a
+ * turn is in both or in neither.
  */
 const completeTurn = (
   state: SessionState,
@@ -84,9 +84,10 @@ const toAiError = (error: unknown): AiError =>
   error instanceof AiError ? error : new AiError(failureFromError(error));
 
 /**
- * Every refusal a generating call owes is made here: what the turn asks for
- * first — a call that can never succeed is refused whatever the session is
- * doing — then `begin`'s. Past it, the session is held.
+ * All refusals of a generating call happen here. The turn's own checks go
+ * first: a call that can never succeed is refused whatever the session is
+ * doing. Then `begin` refuses a busy or closed session. After this, the
+ * session is held.
  */
 const startTurn = (
   state: SessionState,
@@ -115,14 +116,14 @@ const startTurn = (
   return ok({ turn, request, checked, isTruncated: () => truncated });
 };
 
-/** `cancel` on a source that already errored rejects, and there is nothing to do about that. */
+/** `cancel` on a source that already errored rejects; there is nothing to do about it. */
 const releaseReader = (reader: ReadableStreamDefaultReader<string>): void => {
   reader.cancel().catch(() => undefined);
 };
 
 /**
  * The backend's stream under the lifecycle's rules. An abort errors it with an
- * `AiError` — a reader has nowhere to put a Result — and so does anything the
+ * `AiError` — a reader has no place for a Result — and so does anything the
  * source throws, mapped through `failureFromError`.
  */
 const guardStream = (
@@ -188,8 +189,8 @@ const startStream = async (
     state.lifetime.end(turn);
     return streamResult;
   }
-  // The token travels into the hooks, so a stream abandoned long ago cannot
-  // end the turn running when its `cancel` finally arrives.
+  // The hooks hold this turn's token: a late `cancel` from an old stream
+  // cannot end the turn that runs now.
   const guardedStream = guardStream(streamResult.value, turn.signal, {
     finish: (answer) => {
       completeTurn(state, started, answer);

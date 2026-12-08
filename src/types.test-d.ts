@@ -1,17 +1,17 @@
 // Type-level test for the contract in ./types.
 //
-// It is compiled, not run. Every line that must NOT compile carries a
-// `@ts-expect-error`, and TypeScript reports `TS2578: Unused '@ts-expect-error'
-// directive` when the expected error fails to appear — so the file builds
-// exactly while each listed state stays unrepresentable. Loosen a type in
-// ./types and the build breaks.
+// Compiled, not run. Every line that must NOT compile carries a
+// `@ts-expect-error`; if the error does not appear, TypeScript reports
+// `TS2578: Unused '@ts-expect-error' directive`. So the file builds only while
+// each listed state stays unrepresentable: loosen a type in ./types and the
+// build breaks.
 //
-// It falls under the project tsconfig's `include`, so `npm run typecheck`
-// checks it. Vitest deliberately misses it: `include` there is `*.test.ts`.
+// `npm run typecheck` checks it; vitest does not run it (its glob is
+// `*.test.ts`).
 //
-// Line breaks are semantics here: a directive covers the next line only, so an
-// assertion Prettier splits across lines stops being covered. Those carry
-// `// prettier-ignore`. The break is loud, not silent — it surfaces as TS2578.
+// Line breaks matter here: a directive covers the next line only, so an
+// assertion that Prettier splits is no longer covered. Such lines carry
+// `// prettier-ignore`; a missed one shows up as TS2578.
 
 import { jsonSchema, tokens } from "./types/foundations.js";
 import type { AiMessage, ModelRequest } from "./types/messages.js";
@@ -129,8 +129,8 @@ export const goodSchema: GenerateOptions = {
 export const badSchema: GenerateOptions = { schema: { type: "object" } };
 
 // --- 7. Availability is asked for a specific request ---
-// Regression guard: access() used to take no arguments, which made "is an image
-// input available?" unaskable even though the answer depends on it.
+// access() takes the request: whether an image input is available depends on
+// it.
 export async function askAvailability(provider: AiProvider) {
   const access = await provider.access({
     inputs: [{ type: "image", languages: ["en"] }],
@@ -182,10 +182,9 @@ export function getChosenLabel(saved: string): string {
 // returns a ReadableStream rather than a bare async iterable.
 export async function readStream(session: AiSession) {
   const streamResult = await session.promptStream("hello");
-  // Not failureFromError(r.error): that takes a thrown value and reads `error.name`,
-  // so a well-formed AiFailure would come back as { kind: "unknown" }. The
-  // signature `unknown -> AiFailure` accepts it, which is exactly the kind of
-  // nonsense a type-level test cannot catch.
+  // Not failureFromError(r.error): it reads `error.name` off a thrown value,
+  // so a valid AiFailure comes back as { kind: "unknown" }. Its signature,
+  // `unknown -> AiFailure`, accepts it — a type-level test cannot catch that.
   if (!streamResult.ok) return streamResult.error;
   const [firstBranch, secondBranch] = streamResult.value.tee();
   await secondBranch.cancel(); // an unread branch must be dropped explicitly or it buffers in memory
@@ -204,18 +203,18 @@ export async function readStream(session: AiSession) {
 // --- 10. The monitor is the platform's, and ours passes for it ---
 // `LanguageModel.create()` hands its own `CreateMonitor` to the `monitor`
 // callback, and a backend on that platform can forward it instead of
-// translating it — which is only true while ours is a supertype of theirs.
-// `CreateMonitor` is ambient, from `@types/dom-chromium-ai` named in
-// tsconfig's `types`, and this line is the only reason that package is still
-// a dependency: it is the one place the two declarations meet.
+// translating it — true only while ours is a supertype of theirs.
+// `CreateMonitor` is ambient, from `@types/dom-chromium-ai` in tsconfig's
+// `types`. This line is the only reason that package is a dependency: it is
+// the one place the two declarations meet.
 export const platformMonitor = (monitor: CreateMonitor): DownloadMonitor =>
   monitor;
 
 // --- 11. A kind alias names the set without closing it to literals ---
-// Why these are type aliases and not enums: an enum member is a value, and a
-// nominal one, so a caller's own "ready" would stop being assignable and the
-// object behind it would reach their bundle. Derived is the other half — a
-// variant added to the union is in the alias rather than forgotten here.
+// Type aliases, not enums: an enum member is a nominal value, so a caller's
+// own "ready" would stop being assignable, and the enum object would reach
+// their bundle. Derived from the union, so a new variant is in the alias
+// without an edit here.
 declare const openReady: Extract<ModelAccess, { kind: "ready" }>["open"];
 export const asKind: AccessKind = "needs-download";
 export const stillALiteral: ModelAccess["kind"] = asKind;

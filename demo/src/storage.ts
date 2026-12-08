@@ -1,9 +1,9 @@
 /**
- * Where the conversation is kept between reloads.
+ * Keeps the conversation in `localStorage` between reloads.
  *
- * The library hands the record out and takes one back; it does not store. That
- * is this file, and it is the whole of it: read on open, write after a turn,
- * listen for another tab writing.
+ * The library gives the record out and takes one back, but does not store it.
+ * The demo reads on open, writes after a turn, and listens for another tab
+ * writing.
  */
 
 import type { AiMessage } from "modelpact";
@@ -26,8 +26,7 @@ export function saveRecord(record: readonly AiMessage[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
   } catch {
-    // Out of quota or blocked: the conversation still works, it just will not
-    // be there next time.
+    // Out of quota or blocked: the conversation still works, but is not kept.
   }
 }
 

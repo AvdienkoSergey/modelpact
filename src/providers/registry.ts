@@ -1,14 +1,13 @@
 /**
- * The app's list of providers, which is the only place the full set is known.
+ * The app's list of providers: the only place the full set is known.
  *
- * A backend written outside this package names itself, so `ProviderName` is a
- * plain string and the closed union moved here. `keyof typeof registry` is the
- * app's own set, and a switch over it stays exhaustive the way one over a
- * hand-written union did.
+ * `ProviderName` is a plain string, so the closed union comes from here:
+ * `keyof typeof registry` is the app's own set, and a switch over it is
+ * exhaustive.
  *
- * `defineProviders` exists for the trap in doing it by hand: annotating with
- * `const providers: ProviderRegistry = {…}` widens the keys back to `string`
- * and takes the exhaustiveness with them.
+ * Use `defineProviders`, not an annotation: `const providers:
+ * ProviderRegistry = {…}` widens the keys back to `string` and loses the
+ * exhaustive check.
  */
 
 import type { AiProvider } from "../types/provider.js";

@@ -1,18 +1,17 @@
 /**
- * The package: a contract for language-model backends, the lifecycle that
- * holds it, and one backend with nothing behind it.
+ * modelpact: one contract for language-model backends, the lifecycle that
+ * enforces it, and a mock backend.
  *
- * Three ways in. An app picks a provider and talks to a session — `AiSession`
- * and the failure vocabulary are the whole surface for that. An app that ships
- * several picks from its own registry. A backend author fills in `ModelBackend`
- * and hands it to `createProvider`, then proves it with `modelpact/testing`;
- * `modelpact/backend` is the door for that, and `modelpact-providers` is what
- * came through it.
+ * Why: an app talks to every backend through one session type and one set of
+ * failures, so changing the backend does not change the app.
  *
- * The one provider here has nothing behind it. It is the contract's fixture,
- * not a way to reach a model: every guarantee below is asserted against it on
- * every commit, and the transports that reach real models are their own
- * package for the same reason a policy is.
+ * How: an app picks a provider and uses `AiSession`; an app with several
+ * keeps them in a registry (`defineProviders`). A backend author fills in
+ * `ModelBackend`, passes it to `createProvider` and proves it with
+ * `modelpact/testing`; `modelpact/backend` is the narrow entry for that.
+ * Transports to real models live in `modelpact-providers`. The mock is the
+ * contract's fixture, not a way to reach a model: every guarantee is tested
+ * against it on every commit.
  */
 
 export { createProvider } from "./providers/create.js";
@@ -83,8 +82,8 @@ export {
   type Tokens,
 } from "./types/foundations.js";
 
-// For writing a backend: the four answers, and the NDJSON reader a
-// line-per-delta HTTP backend needs.
+// For writing a backend (`modelpact/backend` is the narrow entry): the
+// backend types, and the NDJSON reader for a line-per-delta HTTP backend.
 export type {
   Availability,
   ConnectOptions,

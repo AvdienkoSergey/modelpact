@@ -1,13 +1,13 @@
 /**
- * An embedder with nothing behind it, for the reason `./mock.ts` exists: to
- * hold the embedding contract still on every commit.
+ * An embedder with nothing behind it: the fixture for the embedding contract,
+ * as `./mock.ts` is for sessions.
  *
  * The vectors are a bag of hashed words, so texts that share words point the
- * same way and a test can rank by them — enough to stage a retrieval step
- * without a model, and nothing like what a model would return.
+ * same way and a test can rank by them. Enough to stage a retrieval step
+ * without a model; nothing like what a model returns.
  */
 
-import { fraction, ok, type Result } from "../types/foundations.js";
+import { ok, type Result } from "../types/foundations.js";
 import type { AiFailure } from "../types/failures.js";
 import type {
   EmbeddingBackend,
@@ -15,14 +15,19 @@ import type {
   EmbeddingConnection,
   EmbeddingProvider,
 } from "../types/embedding.js";
-import type { Availability } from "../types/backend.js";
 import { createEmbeddingProvider } from "../lifecycle/embedding.js";
+import {
+  reportDownload,
+  sleep,
+  toAvailability,
+  type MockAccess,
+} from "./fixture.js";
 
 export interface MockEmbeddingConfig {
   /** Length of every vector. */
   readonly dimensions?: number;
   /** Which branch `access` takes; `ready` unless said otherwise. */
-  readonly access?: "ready" | "unavailable" | "needs-download";
+  readonly access?: MockAccess;
   /** Progress to report before opening on the `needs-download` branch. */
   readonly downloadSteps?: readonly number[];
   /** Milliseconds per call, and per download step; what makes "in flight" reachable. */
@@ -34,19 +39,6 @@ const DEFAULTS = {
   downloadSteps: [0, 0.5, 1] as readonly number[],
   delayMs: 1,
 };
-
-const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason as Error);
-      },
-      { once: true },
-    );
-  });
 
 /** FNV-1a: a stable bucket for a word, the same in every runtime. */
 const hashWord = (word: string): number => {
@@ -71,25 +63,14 @@ const embedText = (text: string, dimensions: number): number[] => {
   return vector.map((value) => value / length);
 };
 
-const getAvailability = (config: MockEmbeddingConfig): Availability => {
-  if (config.access === "unavailable")
-    return { kind: "unavailable", reason: { kind: "unsupported" } };
-  if (config.access === "needs-download")
-    return { kind: "needs-download", started: false };
-  return { kind: "ready" };
-};
-
 const connectMock = async (
   config: MockEmbeddingConfig,
   options: EmbeddingConnectOptions,
 ): Promise<Result<EmbeddingConnection, AiFailure>> => {
   const delayMs = config.delayMs ?? DEFAULTS.delayMs;
   if (config.access === "needs-download") {
-    for (const step of config.downloadSteps ?? DEFAULTS.downloadSteps) {
-      await sleep(delayMs);
-      const progress = fraction(step);
-      if (progress !== null) options.reportProgress(progress);
-    }
+    const steps = config.downloadSteps ?? DEFAULTS.downloadSteps;
+    await reportDownload(steps, delayMs, options.reportProgress);
   }
   const dimensions = config.dimensions ?? DEFAULTS.dimensions;
   return ok({
@@ -106,7 +87,7 @@ export function makeMockEmbeddingProvider(
 ): EmbeddingProvider {
   const backend: EmbeddingBackend = {
     name: "mock",
-    availability: () => getAvailability(config),
+    availability: () => toAvailability(config.access),
     connect: (options) => connectMock(config, options),
   };
   return createEmbeddingProvider(backend);
