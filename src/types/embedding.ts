@@ -1,13 +1,13 @@
 /**
- * Text in, vectors out: the second thing a local model server is asked for,
- * and the thing a retrieval step is built on.
+ * The contract for an embedding model: text in, vectors out, for a retrieval
+ * step.
  *
- * A contract of its own rather than a method on `AiSession`. An embedder is
- * another model, loaded on its own and asked something else; it has no
- * transcript, no window that fills turn by turn and no reason to be one call
- * at a time. What it shares with a session is the way in — access, a
- * download that reports progress, open, close — and the failure vocabulary,
- * and those are the same types here.
+ * Why separate from `AiSession`: an embedder is another model, loaded on its
+ * own. It has no transcript, no window that fills turn by turn, and no reason
+ * to run one call at a time. It shares with a session the way in (access, a
+ * download with progress, open, close) and the failure types.
+ *
+ * The lifecycle around a backend is `../lifecycle/embedding.ts`.
  */
 
 import type { Fraction, Result } from "./foundations.js";
@@ -26,20 +26,18 @@ export interface EmbedderOptions {
 }
 
 /**
- * An open embedding model.
- *
- * Calls may overlap: nothing is recorded between them, so two at once cannot
- * leave anything half-written, which is what makes a session one-at-a-time.
+ * An open embedding model. Calls may overlap: unlike a session, there is no
+ * transcript that two calls could leave half-written.
  */
 export interface Embedder {
   /**
    * One vector per text, in the order given, all of one length. The lifecycle
-   * checks both and fails the call rather than hand back a list a caller
-   * would zip against the wrong texts.
+   * checks both and fails the call rather than return a list a caller would
+   * pair with the wrong texts.
    *
-   * The vectors are as the model gives them. Most servers return them at unit
-   * length, but the contract does not promise it: a caller that ranks by dot
-   * product normalizes once on its side.
+   * The vectors are as the model gives them. Most servers return unit length,
+   * but the contract does not promise it: a caller that ranks by dot product
+   * normalizes them itself.
    *
    * An empty list answers an empty list without reaching the model.
    */
@@ -62,7 +60,7 @@ export type EmbeddingAccess =
   | {
       readonly kind: "needs-download";
       readonly started: boolean;
-      /** The monitor first, for the reason it is first on `ModelAccess`: a silent download reads as a hang. */
+      /** The monitor first, as on `ModelAccess`. */
       readonly open: (
         monitor: (monitor: DownloadMonitor) => void,
         options?: EmbedderOptions,
@@ -82,7 +80,7 @@ export interface EmbeddingConnectOptions {
   readonly signal?: AbortSignal;
 }
 
-/** One open connection to an embedding model. Close, abort and the shape of the answer are checked around it. */
+/** One open connection to an embedding model. The lifecycle checks close, abort and the answer's shape around it. */
 export interface EmbeddingConnection {
   /**
    * Never called with an empty list. Plain number arrays are accepted, since

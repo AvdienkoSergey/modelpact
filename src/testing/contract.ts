@@ -1,20 +1,16 @@
 /**
- * One set of assertions, run against every `AiProvider`.
+ * Tests that prove a model backend keeps the contract.
  *
- * Written once and called for each backend, which sets a hard rule for what
- * may be asserted here: only what `../types` promises. Anything about how a
- * provider works inside — how many requests it made, what the prompt string
- * looked like, which internal method ran first — differs between backends and
- * would quietly turn this into a test of one of them.
+ * Why: every backend runs these same tests, so a backend written outside this
+ * package meets the same rules as the ones inside. Only what `../types`
+ * promises is asserted. How a provider works inside (request count, prompt
+ * text, call order) differs between backends, and a test of it would test one
+ * backend only.
  *
- * Published as `modelpact/testing`, so a backend written outside this package
- * is held to the same standard as the ones inside it. `vitest` is a peer
- * dependency: the file is `describe`/`test` calls, and two copies of the runner
- * would register them in the wrong one.
- *
- * The filename carries no `.test` — the runner's glob is `src/**\/*.test.ts`
- * and misses this file, which is a function others call rather than a suite of
- * its own.
+ * How: published as `modelpact/testing`; a backend's test file calls
+ * `describeContract(name, makeProvider)`. `vitest` is a peer dependency: two
+ * copies of the runner would register the tests in the wrong one. No `.test`
+ * in the filename, so the glob `src/**\/*.test.ts` does not run it on its own.
  */
 
 import { describe, expect, test, type TestContext } from "vitest";
@@ -31,20 +27,18 @@ import type {
 } from "../types/session.js";
 
 /**
- * `unavailable`, `needs-download` and a narrow window cannot be staged by every
- * backend, so the factory returns null for a scenario it cannot produce and
- * those tests skip. Skipping shows in the run output; silently passing would
- * not.
+ * The state a test needs the provider in. Not every backend can stage each one:
+ * the factory returns null and those tests skip — a skip shows in the run
+ * output, a silent pass would not.
  */
 export type ContractScenario =
   | "ready"
   | "unavailable"
   | "needs-download"
   /**
-   * A window so narrow that one ordinary turn spends more than it holds. Its
-   * own scenario because overflowing a real window means minutes of
-   * generation, and a backend that cannot be told how wide to load returns
-   * null for it.
+   * A window so narrow that one ordinary turn overflows it. A real window
+   * takes minutes of generation to fill; a backend that cannot set the window
+   * size returns null.
    */
   | "tiny-window";
 
@@ -52,18 +46,12 @@ export type ProviderFactory = (
   scenario: ContractScenario,
 ) => AiProvider | null | Promise<AiProvider | null>;
 
-/**
- * A question whose answer is several words in any implementation. The suite
- * asserts the answer arrives in more than one delta, which needs an answer long
- * enough that no reasonable backend sends it whole.
- */
+/** A question with a long enough answer that no backend sends it in one delta. */
 const LONG_QUESTION = "List the numbers from one to ten, separated by commas.";
 
 /**
- * How many turns the overflow test spends before giving up on a window it was
- * told is too narrow to hold one. Four rather than one: the window is crossed
- * by what the turns cost, and a model that answers in three words on the first
- * turn is answering the question, not disproving the event.
+ * Turns the overflow test spends before it fails. Not one: a model may answer
+ * the first turn in three words, and the window fills only as turns add up.
  */
 const OVERFLOW_TURNS = 4;
 
@@ -76,13 +64,11 @@ const asSchema = (value: Record<string, unknown>): JsonSchema => {
 };
 
 /**
- * The constraint the suite sends, and the shape a provider that honours one is
- * measured against.
+ * The schema the suite sends, and checks a constrained answer against.
  *
- * Exported because a backend able to honour a schema has to be handed an answer
- * that fits this exact one — a mock configures its reply against it. Kept to
- * four keywords because the suite validates the answer itself: a general JSON
- * Schema validator would be a dependency, and a second thing that can be wrong.
+ * Exported so a mock can configure a reply that fits it. Few keywords: the
+ * suite checks the answer itself, and a full JSON Schema validator would be
+ * one more dependency that can be wrong.
  */
 export const CONTRACT_SCHEMA = asSchema({
   type: "object",
@@ -104,10 +90,9 @@ export const CONTRACT_IMAGE: ImageInput = {
 };
 
 /**
- * The one tool the suite offers, and the task that cannot be finished without
- * it. Its name is in the task on purpose: a backend with nothing behind it
- * decides to call a tool by seeing the name, and a real model by reading the
- * description — both reach `execute`, which is what is asserted.
+ * The suite's tool and a task that needs it. The task names the tool on
+ * purpose: a mock calls a tool when it sees the name, a real model when it
+ * reads the description — both reach `execute`, which is what is asserted.
  */
 const TOOL_TASK =
   "Use the lookupColour tool to find the colour of the item named 'kettle', then answer with just the colour.";
@@ -137,7 +122,7 @@ async function drainStream(stream: ReadableStream<string>): Promise<string[]> {
   }
 }
 
-/** The `ready` branch or a failed test: every group below this line needs a session. */
+/** A session from the `ready` branch, or a failed test. */
 async function mustOpenSession(
   access: ModelAccess,
   options?: SessionOptions,
@@ -162,10 +147,9 @@ export function describeContract(
   makeProvider: ProviderFactory,
 ): void {
   /**
-   * A session for the scenario, or null once the test has been marked skipped.
-   *
-   * Null rather than a throw or a narrowing `skip`: the caller returns on it,
-   * which the compiler follows without a non-null assertion.
+   * A session for the scenario, or null once the test is marked skipped. Null,
+   * not a throw: the caller returns on it, and the compiler follows that
+   * without a non-null assertion.
    */
   const stageSession = async (
     ctx: TestContext,
@@ -180,11 +164,10 @@ export function describeContract(
   };
 
   /**
-   * A session opened with the tool, or null once the test has been marked
-   * skipped. Two refusals are legal and both are skips that say so: at
-   * `access`, when the backend has no tool protocol, and at `open`, when the
-   * protocol is there and the model will not be created under it — Chrome 152
-   * does the second, measured.
+   * A session opened with the tool, or null once the test is marked skipped.
+   * Two refusals are legal and both skip with a reason: at `access`, when the
+   * backend has no tool protocol, and at `open`, when the model will not start
+   * with tools — measured on Chrome 152.
    */
   const stageToolSession = async (
     ctx: TestContext,
@@ -230,16 +213,16 @@ export function describeContract(
         expect(access.kind).toBe("unavailable");
         if (access.kind !== "unavailable") return;
         expect(typeof access.reason.kind).toBe("string");
-        // The whole point of the union: there is nothing to call by mistake.
+        // No `open` on this branch, so nothing to call by mistake.
         expect("open" in access).toBe(false);
       });
 
       test("the request is part of the question", async (ctx) => {
         const provider = await makeProvider("ready");
         if (provider === null) return ctx.skip();
-        // A modality no text backend serves. Answering `ready` is allowed —
-        // the contract does not promise a refusal — but an answer there must
-        // be, and a refusal must name the vocabulary rather than throw.
+        // A modality no text backend serves. `ready` is allowed — the contract
+        // does not promise a refusal — but a refusal must be a value, not a
+        // throw.
         const access = await provider.access({ outputs: [{ type: "audio" }] });
         expect(["ready", "needs-download", "unavailable"]).toContain(
           access.kind,
@@ -263,8 +246,7 @@ export function describeContract(
         });
 
         expect(seenProgress.length).toBeGreaterThan(0);
-        // Never decreasing, and finished: a bar that goes backwards or stops
-        // short is worse than no bar.
+        // Never decreasing, and ends at 1.
         let previousProgress = 0;
         for (const progress of seenProgress) {
           expect(progress).toBeGreaterThanOrEqual(previousProgress);
@@ -347,8 +329,8 @@ export function describeContract(
         );
 
         if (!answerResult.ok) {
-          // A refusal is the other half of the promise: a provider that cannot
-          // constrain decoding says so instead of answering prose.
+          // A provider that cannot constrain the answer must refuse, not
+          // answer prose.
           expect(typeof answerResult.error.kind).toBe("string");
           session.close();
           return;
@@ -396,8 +378,8 @@ export function describeContract(
         session = await stageToolSession(
           ctx,
           makeContractTool(async () => {
-            // The turn that is running is the one this tool belongs to, so a
-            // second turn from in here is the definition of "while it runs".
+            // This tool runs inside the turn, so a call from here is a call
+            // "while the turn runs".
             const insideResult = await session?.prompt("and again");
             seenFromInside =
               insideResult === undefined
@@ -431,8 +413,7 @@ export function describeContract(
         });
         expect(answerResult.ok).toBe(false);
         if (!answerResult.ok) expect(answerResult.error.kind).toBe("aborted");
-        // The tool was handed the turn's signal, and the turn's signal follows
-        // the caller's: a tool that listens stops when the caller says so.
+        // The tool gets the turn's signal, which follows the caller's.
         expect(handedSignal).toBeInstanceOf(AbortSignal);
         expect((handedSignal as AbortSignal | null)?.aborted).toBe(true);
         const nextResult = await session.prompt("Name the capital of France.");
@@ -442,9 +423,8 @@ export function describeContract(
 
       test("a tool that throws fails the turn by name", async (ctx) => {
         let calls = 0;
-        // Once: a real model may reach for the tool again on the next turn,
-        // and what is asserted about that turn is only that the session is
-        // still open, not what the model decides to do in it.
+        // Counted once: a real model may call the tool again on the next turn,
+        // and only "the session is still open" is asserted about that turn.
         const session = await stageToolSession(
           ctx,
           makeContractTool(() => {
@@ -483,8 +463,8 @@ export function describeContract(
         toolSession.close();
         if (plainUsage.kind === "unknown" || toolUsage.kind === "unknown")
           return ctx.skip("usage is unknown for this backend");
-        // The declarations sit in the window from open, and the tool's answer
-        // joins them: the same task costs more with a tool than without.
+        // Tool declarations fill the window from open, and the tool's answer
+        // adds to them: the same task costs more with a tool.
         expect(toolUsage.used).toBeGreaterThan(plainUsage.used);
       });
     });
@@ -519,8 +499,7 @@ export function describeContract(
         const streamResult = await session.promptStream(LONG_QUESTION);
         if (!streamResult.ok) throw new AiError(streamResult.error);
         await drainStream(streamResult.value);
-        // The turn is over, so the next one is allowed: `busy` is about a
-        // generation in flight, not about the session having been used.
+        // `busy` means a generation in flight, not a used session.
         const nextResult = await session.prompt("Name the capital of France.");
         expect(nextResult.ok).toBe(true);
         session.close();
@@ -556,9 +535,8 @@ export function describeContract(
         const streamResult = await session.promptStream(LONG_QUESTION, {
           signal: soonAbortedSignal(),
         });
-        // Either the start is refused, or the stream errors partway: both are
-        // the same refusal, and which one arrives depends on timing the
-        // contract does not fix.
+        // A refused start or a stream that errors partway: both count, and
+        // which one comes depends on timing the contract does not fix.
         if (streamResult.ok)
           await expect(drainStream(streamResult.value)).rejects.toThrow();
         else expect(streamResult.error.kind).toBe("aborted");
@@ -594,17 +572,15 @@ export function describeContract(
         if (session === null) return;
         let fired = 0;
         session.oncontextoverflow = () => (fired += 1);
-        // Turns until the line is crossed, not a fixed two: how much of a
-        // narrow window one answer spends is the model's to decide, and a
-        // transcript grows with every turn whatever it decides. A refused turn
-        // is a different failure, and reads as itself rather than as silence.
+        // Turns until the window overflows, not a fixed count: the model
+        // decides how long each answer is, but the transcript grows every
+        // turn. A refused turn fails the test with its own failure.
         for (let turn = 0; turn < OVERFLOW_TURNS && fired === 0; turn += 1) {
           const answerResult = await session.prompt(LONG_QUESTION);
           if (!answerResult.ok) throw new AiError(answerResult.error);
         }
         expect(fired).toBeGreaterThan(0);
-        // Once: the window does not un-overflow, and every turn after the one
-        // that crossed is over the same line.
+        // Fires once: every turn after the overflow is still over the line.
         const nextResult = await session.prompt(LONG_QUESTION);
         if (!nextResult.ok) throw new AiError(nextResult.error);
         expect(fired).toBe(1);
@@ -816,8 +792,7 @@ export function describeContract(
         const answerResult = await session.prompt(LONG_QUESTION, {
           signal: soonAbortedSignal(),
         });
-        // The record and the Result agree by construction: a turn that was
-        // refused or interrupted is in neither.
+        // A refused or interrupted turn is not in the record.
         expect(session.history()).toHaveLength(answerResult.ok ? 2 : 0);
         session.close();
       });
@@ -899,8 +874,8 @@ export function describeContract(
         const session = await stageSession(ctx, "ready");
         if (session === null) return;
         session.close();
-        // Reading the meter is not generating: a closed session still knows
-        // what it spent, which is what a caller shows after an abort.
+        // `usage` is not a generation: a closed session still reports what it
+        // spent, for a caller to show after an abort.
         expect(typeof session.usage().kind).toBe("string");
       });
     });

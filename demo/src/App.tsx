@@ -16,7 +16,7 @@ import {
 } from "./providers";
 import { useChat, type Chat } from "./useChat";
 
-/** One line per branch of `ModelAccess`, which is the whole of that union. */
+/** One label per branch of `ModelAccess`. */
 const ACCESS_LABELS: Record<AccessKind, string> = {
   ready: "ready",
   "needs-download": "fetching weights",
@@ -24,11 +24,11 @@ const ACCESS_LABELS: Record<AccessKind, string> = {
 };
 
 /**
- * Every refusal the vocabulary has, in words a person can read.
+ * Every failure kind, in words a person can read.
  *
- * A `Record` rather than a switch with a default: the default is what lets a
- * kind added upstream reach someone as its own name, and keying by
- * `FailureKind` means the build stops here instead.
+ * A `Record`, not a switch with a default: with a default, a kind added
+ * upstream would reach the user as a raw name. Keyed by `FailureKind`, the
+ * build fails here instead.
  */
 const FAILURE_NOTICES: Record<FailureKind, string> = {
   aborted:
@@ -66,7 +66,7 @@ function getStatusLabel(chat: Chat): string {
     : ACCESS_LABELS.ready;
 }
 
-/** Three states, three prompts: nothing here should read as "still loading". */
+/** A different prompt for each state, so none of them reads as "still loading". */
 function getPlaceholder(chat: Chat): string {
   if (chat.ready) return "Ask it something";
   return chat.awaitingDownload
@@ -83,13 +83,12 @@ function explainFailure(failure: AiFailure): string {
   return notice;
 }
 
-/** The one tool the demo offers; an array, so the request either carries it or carries nothing. */
+/** One shared empty list: a new array would make the hook reopen the session. */
 const NO_TOOLS: readonly Tool[] = [];
 
 /**
- * The mock tool with the page's title behind it: enough to show a call
- * happening inside a turn, and nothing for a real page reader to be needed
- * for. On the mock backend it runs when its name is in the message.
+ * The mock tool, answering with the page title: enough to show a tool call
+ * inside a turn. On the mock backend it runs when the message names it.
  */
 const makePageTitleTool = (): Tool =>
   makeMockTool({

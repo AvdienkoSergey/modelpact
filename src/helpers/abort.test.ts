@@ -31,8 +31,7 @@ describe("abortFailure", () => {
   });
 
   test("a non-Error reason is stringified, and kept whole in cause", () => {
-    // `abort(x)` takes any value at all — which is why `signal.reason` is
-    // typed `unknown` and why this normalization exists at all.
+    // `abort(x)` takes any value, so `signal.reason` is `unknown`.
     expect(abortFailure(abortedSignal("just because"))).toMatchObject({
       kind: "aborted",
       reason: "just because",
@@ -40,8 +39,7 @@ describe("abortFailure", () => {
   });
 
   test("the original object survives by identity, not by copy", () => {
-    // A caller that aborted with a rich reason can still read it back off
-    // `cause`; only the human-facing string is flattened.
+    // A rich reason is read back from `cause`; only `reason` becomes a string.
     const reason = { code: 7, retryable: false };
     expect(abortFailure(abortedSignal(reason)).cause).toBe(reason);
   });
@@ -51,8 +49,7 @@ describe("linkSignals", () => {
   test("with nothing to link it hands back the very same signal", () => {
     const sessionSignal = new AbortController().signal;
 
-    // The same object, not an equal one. `AbortSignal.any([s])` would allocate
-    // a fresh signal and register a listener on the original, for one input.
+    // The same object, not an equal one — see `linkSignals` for why.
     expect(linkSignals(sessionSignal)).toBe(sessionSignal);
   });
 
@@ -82,9 +79,8 @@ describe("linkSignals", () => {
   });
 
   test("the reason propagates by identity, not by copy", () => {
-    // What the shortcut above rests on: a linked signal reports the very
-    // object it was aborted with, so `abortFailure` reads the same reason
-    // whether or not `AbortSignal.any` was involved.
+    // The shortcut above depends on this: `abortFailure` reads the same reason
+    // with or without `AbortSignal.any`.
     const sessionAbort = new AbortController();
     const linked = linkSignals(
       sessionAbort.signal,

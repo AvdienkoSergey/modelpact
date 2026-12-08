@@ -1,4 +1,4 @@
-/** Stage five: the closed phase ends the call in flight and refuses the later ones; the model is released on the one close that does it. */
+/** Stage five: close ends the running call and refuses later ones; the model is released once, on the first close. */
 
 import type { SessionState } from "./03_open.js";
 

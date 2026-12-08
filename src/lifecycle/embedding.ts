@@ -1,12 +1,13 @@
 /**
- * The embedder's lifecycle, all of it: access, download, open, embed, close.
- * Small enough for one file, where a session's took five, because there is no
- * turn to hold and no transcript to keep.
+ * The embedder's whole lifecycle: access, download, open, embed, close.
  *
  * What it guarantees around a backend: a closed embedder refuses, an abort
  * fails the call, an empty list never reaches the model, and an answer with
- * the wrong number of vectors or vectors of different lengths is a failure
- * rather than a list the caller would pair with the wrong texts.
+ * the wrong number of vectors, or vectors of different lengths, is a failure —
+ * not a list the caller would pair with the wrong texts.
+ *
+ * One file, unlike the session's stages (`01_access.ts`–`05_close.ts`): there
+ * is no turn to hold and no transcript to keep.
  */
 
 import { abortFailure, isAborted, linkSignals } from "../helpers/abort.js";
@@ -101,8 +102,8 @@ const embedWith = async (
   if (texts.length === 0) return ok([]);
   const signal = linkSignals(closeSignal, options?.signal);
   const rowsResult = await callEmbed(connection, texts, signal);
-  // An abort wins over whatever the backend made of it: the caller asked for
-  // nothing more, and a late answer is not one to hand over.
+  // An abort wins over the backend's result: the caller does not want it any
+  // more, and a late answer is not returned.
   if (isAborted(closeSignal)) return err(CLOSED_FAILURE);
   if (signal.aborted) return err(abortFailure(signal));
   if (!rowsResult.ok) return rowsResult;

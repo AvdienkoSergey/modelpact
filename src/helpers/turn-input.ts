@@ -1,11 +1,10 @@
 /**
- * What a turn was asked, checked before the session is held: the input and
- * its images, and the per-turn options.
+ * Checks a turn before the session is held: the input, its images and the
+ * per-turn options.
  *
- * Shared rather than left to each backend for the reason `lifetime.ts` is: a
- * backend that forgot to refuse an option it cannot honour would ignore it,
- * and nothing in the answer would say so. Here the refusal is one rule, and a
- * backend written before an option existed refuses it without knowing.
+ * Why one shared rule and not a check in each backend: a backend that forgot
+ * to refuse an option would ignore it, and the answer would not show that.
+ * Here a backend written before an option existed still refuses it.
  */
 
 import { err, ok, type Result } from "../types/foundations.js";
@@ -30,7 +29,7 @@ export interface TurnAcceptance {
   readonly options: readonly GenerateOption[];
 }
 
-/** The checked turn: the user message as the transcript will hold it, and the options that pass to the backend. */
+/** A turn that passed: the user message as the transcript keeps it, and the options for the backend. */
 export interface CheckedTurn {
   readonly question: AiUserMessage;
   readonly maxTokens?: number;
@@ -46,7 +45,7 @@ const IMAGES_NOT_EXPECTED: AiFailure = {
     "images were sent to a session whose request did not name the image input",
 };
 
-/** Empty fields are a caller's mistake that a transport would report as something stranger. */
+/** Empty fields are the caller's mistake; a transport would report them as a less clear error. */
 const findMalformedImage = (
   images: readonly ImageInput[],
 ): ImageInput | undefined =>
@@ -75,8 +74,8 @@ const checkImages = (
 const toQuestion = (input: PromptInput): AiUserMessage => {
   if (typeof input === "string") return { role: "user", content: input };
   const images = input.images ?? [];
-  // No empty `images` in the transcript: a turn with none is a text turn,
-  // whichever spelling the caller used for it.
+  // No empty `images` in the transcript: a turn without images is a text
+  // turn, however the caller wrote it.
   return images.length === 0
     ? { role: "user", content: input.content }
     : { role: "user", content: input.content, images: [...images] };
@@ -140,9 +139,8 @@ export const checkTurn = (
 };
 
 /**
- * A transcript handed to `open` with images in it needs a session that takes
- * images, or a stateless backend would send the text and drop the pictures
- * without a word.
+ * A history with images needs a session that takes images. Otherwise a
+ * stateless backend would send the text, drop the pictures and say nothing.
  */
 export const checkHistory = (
   history: readonly AiMessage[],

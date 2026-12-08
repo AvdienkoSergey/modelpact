@@ -1,8 +1,12 @@
 /**
- * The embedding contract's assertions, run against any `EmbeddingProvider`.
+ * Tests that prove an embedding backend keeps the contract.
  *
- * The same rule as `./contract.ts`: only what `../types/embedding.ts`
- * promises is asserted, never how a backend gets there.
+ * Why: every embedding backend runs these same tests. As in `./contract.ts`,
+ * only what `../types/embedding.ts` promises is asserted, never how a backend
+ * gets there.
+ *
+ * How: published as `modelpact/testing`; a backend's test file calls
+ * `describeEmbeddingContract(name, makeProvider)`.
  */
 
 import { describe, expect, test, type TestContext } from "vitest";

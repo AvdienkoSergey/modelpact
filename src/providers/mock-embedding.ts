@@ -1,10 +1,10 @@
 /**
- * An embedder with nothing behind it, for the reason `./mock.ts` exists: to
- * hold the embedding contract still on every commit.
+ * An embedder with nothing behind it: the fixture for the embedding contract,
+ * as `./mock.ts` is for sessions.
  *
  * The vectors are a bag of hashed words, so texts that share words point the
- * same way and a test can rank by them — enough to stage a retrieval step
- * without a model, and nothing like what a model would return.
+ * same way and a test can rank by them. Enough to stage a retrieval step
+ * without a model; nothing like what a model returns.
  */
 
 import { ok, type Result } from "../types/foundations.js";

@@ -1,16 +1,16 @@
 /**
- * The conversation as the session has actually had it: what was handed at
- * open, then every completed turn, in order.
+ * The conversation as the session really had it: the history given at open,
+ * then every completed turn, in order.
  *
- * Completed only. An aborted, cancelled or failed turn adds nothing, and the
- * event that appends is the one that charges usage (`04_generate.ts`), so the
- * meter and the record cannot disagree. It also keeps the prefix a stateless
- * backend resends stable from turn to turn, which is what a server's KV cache
- * matches on — any edit before the end invalidates everything after it.
+ * Completed turns only. An aborted, cancelled or failed turn adds nothing, and
+ * the same step that appends also charges usage (`04_generate.ts`), so usage
+ * and the record always agree. It also keeps the prefix that a stateless
+ * backend resends the same from turn to turn — a server's KV cache matches on
+ * it, and any edit before the end invalidates everything after it.
  *
- * Never trimmed. What to drop when the window overflows is a decision about
- * the conversation, and only the app knows what it can lose; the lifecycle
- * reports the overflow and keeps the whole record.
+ * Never trimmed: what to drop on overflow is a choice about the conversation,
+ * and only the app knows what it can lose. The lifecycle reports the overflow
+ * and keeps the whole record.
  */
 
 import type {
@@ -20,7 +20,7 @@ import type {
 } from "../types/messages.js";
 
 export interface Transcript {
-  /** Stable once read: a later `append` builds a new array rather than writing into this one. */
+  /** Stable once read: a later `append` builds a new array and does not change this one. */
   readonly entries: () => readonly AiMessage[];
   readonly append: (
     question: AiUserMessage,

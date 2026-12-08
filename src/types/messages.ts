@@ -1,23 +1,22 @@
 import type { Tool } from "./tools.js";
 
 /**
- * `system` is missing on purpose. The spec accepts a system instruction only
- * as the very first message and throws `TypeError` otherwise; here the system
- * text is a session option instead, so a misplaced one cannot be written.
+ * `system` is missing on purpose: the spec takes a system instruction only as
+ * the first message and throws `TypeError` otherwise. Here it is a session
+ * option, so a misplaced one cannot be written.
  */
 export type AiRole = "user" | "assistant";
 
 /**
  * A picture handed to the model with a user turn.
  *
- * Base64 and a MIME type rather than a `Blob` or bytes: the transcript is the
- * app's to store, and what it stores has to survive `JSON.stringify` to be
- * handed back to `open`. Every transport this was written against wants one
- * of the two spellings this converts to without a decoder — the daemon takes
- * the base64 as is, the OpenAI dialect a `data:` URL, the browser a `Blob`.
+ * Base64 and a MIME type, not a `Blob` or bytes: the app stores the
+ * transcript, and it must survive `JSON.stringify` to go back to `open`. Each
+ * transport converts it without a decoder: the daemon takes the base64 as is,
+ * the OpenAI dialect a `data:` URL, the browser a `Blob`.
  */
 export interface ImageInput {
-  /** `image/png`, `image/jpeg` and so on; a transport that builds a `data:` URL or a `Blob` needs it. */
+  /** `image/png`, `image/jpeg` and so on; needed to build a `data:` URL or a `Blob`. */
   readonly mimeType: string;
   /** The file's bytes in base64, no `data:` prefix. */
   readonly base64: string;
@@ -35,9 +34,9 @@ export interface AiUserMessage {
   readonly role: "user";
   readonly content: string;
   /**
-   * Kept in the transcript with the turn they came with, as the browser keeps
-   * them in its session: the model can be asked about the picture again two
-   * turns later. A stateless backend therefore sends them again every turn.
+   * Kept in the transcript with their turn, as the browser keeps them: the
+   * model can be asked about the picture two turns later. So a stateless
+   * backend sends them again every turn.
    */
   readonly images?: readonly ImageInput[];
 }
@@ -46,11 +45,10 @@ export interface AiAssistantMessage {
   readonly role: "assistant";
   readonly content: string;
   /**
-   * The answer stopped because it ran out of tokens — the turn's `maxTokens`,
-   * a cap the backend set, or the window — not because the model finished it.
-   * Absent on an answer the model ended itself. On the message rather than on
-   * the call's result, so an app that stores the transcript still knows, a
-   * week later, which answer is not the whole answer.
+   * The answer stopped for lack of tokens (the turn's `maxTokens`, a backend
+   * cap, or the window), not because the model finished. Absent otherwise.
+   * On the message, not on the call's result, so a stored transcript still
+   * shows which answer is incomplete.
    */
   readonly truncated?: true;
 }
@@ -65,13 +63,12 @@ export interface ModalityExpectation {
 }
 
 /**
- * What the caller needs from the model. Availability depends on the request,
- * not only on the environment — an image input or an unsupported language can
- * make an otherwise present model unavailable — so it is asked for up front.
+ * What the caller needs from the model, asked up front: availability depends
+ * on it, not only on the environment. An image input or an unsupported
+ * language can make a present model unavailable.
  *
- * Tools are here for the same reason: they take part in choosing the model,
- * and a backend without a tool protocol refuses at `access` rather than
- * answering as if none were asked for.
+ * Tools are here for the same reason: a backend without a tool protocol
+ * refuses at `access` rather than answer as if none were asked for.
  */
 export interface ModelRequest {
   readonly inputs?: readonly ModalityExpectation[];

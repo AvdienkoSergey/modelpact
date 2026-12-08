@@ -1,10 +1,11 @@
 /**
- * Stage one: is there a model for this request. `open` is attached only to the
- * branches that can, which is what makes opening an unavailable model
- * unwritable.
+ * Stage one: is there a model for this request?
  *
- * The backend the stages run on is `../types/backend.ts`; the entry that puts
- * them together is `../providers/create.ts`.
+ * `open` exists only on the branches that can open, so code that opens an
+ * unavailable model does not compile. A modality or tools the backend does not
+ * serve are refused here, before `availability` runs.
+ *
+ * The stages run on `../types/backend.ts`; `../providers/create.ts` joins them.
  */
 
 import type { Modality, ModelRequest } from "../types/messages.js";

@@ -1,19 +1,17 @@
 /**
  * A `TransformStream` that cuts decoded text into NDJSON lines.
  *
- * Network chunks and protocol lines are unrelated cuts of the same bytes. A
- * chunk is whatever arrived in one TCP read: it can hold six frames, or the
- * first half of one, and the boundary can fall inside a multi-byte character —
- * which is `TextDecoderStream`'s job upstream, not this one's. Feeding chunks
- * to `JSON.parse` therefore fails on the first delta long enough to be split.
+ * Why: network chunks and protocol lines do not line up. A chunk is one TCP
+ * read: it can hold several frames or half of one, and it can end inside a
+ * multi-byte character (that is `TextDecoderStream`'s job, upstream). So
+ * `JSON.parse` on raw chunks fails on the first delta long enough to be split.
  *
- * A stage rather than a `let buffer` in the reader loop, for three things a
- * variable cannot do: `flush` runs at end-of-stream, so a body that stops
- * without a trailing newline still yields its last line; the stage takes part
- * in backpressure, since the readable side of a `TransformStream` has
- * `highWaterMark` 0 and stops pulling while the consumer is behind; and
- * cancelling anywhere in a `pipeThrough` chain tears down the whole chain,
- * buffer included.
+ * A stream stage, not a `let buffer` in the reader loop: `flush` runs at the
+ * end, so a body without a final newline still gives its last line; the stage
+ * takes part in backpressure (the readable side of a `TransformStream` has
+ * `highWaterMark` 0 and stops pulling while the consumer is behind); and a
+ * cancel anywhere in a `pipeThrough` chain closes the whole chain, buffer
+ * included.
  */
 export function ndjsonLines(): TransformStream<string, string> {
   let tail = "";

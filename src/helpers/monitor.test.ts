@@ -40,9 +40,8 @@ describe("ProgressMonitor", () => {
   });
 
   test("this runtime has no ProgressEvent to construct", () => {
-    // Node 22, which is where the suites run: `Event` and `EventTarget` are
-    // globals, `ProgressEvent` is not. Hence the Event subclass — it is not a
-    // preference.
+    // Node 22, where the suites run, has `Event` and `EventTarget` but no
+    // `ProgressEvent` — the reason for the Event subclass in `./monitor.ts`.
     expect(typeof ProgressEvent).toBe("undefined");
     expect(typeof Event).toBe("function");
     expect(new DownloadProgressEvent(toFraction(1))).toBeInstanceOf(Event);
@@ -71,8 +70,7 @@ describe("ProgressMonitor", () => {
     monitor.ondownloadprogress = null;
     monitor.report(toFraction(1));
 
-    // An `onevent` property is one registration, not a growing list — which is
-    // the whole difference from addEventListener.
+    // An `onevent` property holds one handler; addEventListener adds to a list.
     expect(firstSeen).toEqual([]);
     expect(secondSeen).toEqual([0.5]);
     expect(monitor.ondownloadprogress).toBe(null);

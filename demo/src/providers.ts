@@ -1,13 +1,12 @@
 /**
- * The app's list of backends. One object, and its keys are the app's provider
- * names: the switch below stays exhaustive because of it.
+ * The demo's backends: one object whose keys are the provider names, so the
+ * switch below stays exhaustive.
  *
- * Three entries, and the same mock behind all of them — a different setting
- * each, so that a branch of the contract nobody can stage on demand becomes a
- * line in a picker. There is nothing behind any of them on purpose: the
- * transports that reach real models are `modelpact-providers`, and its demo is
- * about what happens when something answers. This one is about what the
- * contract promises whether anything answers or not.
+ * Every entry is the same mock with a different setting. A branch of the
+ * contract that is hard to reach on demand (overflow, download) becomes a line
+ * in a picker. No real model on purpose: real transports live in
+ * `modelpact-providers` and its demo. This one shows what the contract
+ * promises whether a model answers or not.
  */
 
 import { defineProviders, makeMockProvider } from "modelpact";
@@ -29,8 +28,7 @@ export const PROVIDERS = defineProviders({
   mock: makeMockProvider(MOCK_SETTINGS),
   // Narrow enough that the second turn crosses the line.
   "mock-narrow": makeMockProvider({ ...MOCK_SETTINGS, contextWindow: 60 }),
-  // Enough steps that the bar is something you watch rather than something
-  // you miss: the mock waits `delayMs` between them.
+  // Enough steps to see the bar move: the mock waits `delayMs` between them.
   "mock-download": makeMockProvider({
     ...MOCK_SETTINGS,
     access: "needs-download",

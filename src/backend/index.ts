@@ -1,12 +1,11 @@
 /**
- * `modelpact/backend`: the door for whoever writes a transport.
+ * `modelpact/backend`: the entry for whoever writes a transport.
  *
- * A backend answers four questions — `ModelBackend` — and hands them to
- * `createProvider`; the lifecycle does the rest. Everything a backend needs
- * to answer them is here and nothing an app needs is: the app's door is the
- * main entry, and a transport written against this one depends on one small
- * surface rather than on the whole package. The main entry keeps re-exporting
- * these names until the next major, so nothing already written breaks.
+ * A backend describes the model and how to talk to it (`ModelBackend`) and
+ * passes that to `createProvider`; the lifecycle does the rest. This entry
+ * holds what a backend needs and nothing an app needs, so a transport depends
+ * on a small surface, not the whole package. The main entry still re-exports
+ * these names until the next major.
  */
 
 export { createProvider } from "../providers/create.js";

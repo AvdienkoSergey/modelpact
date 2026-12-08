@@ -55,8 +55,7 @@ describe("ContextEvents.report", () => {
   });
 
   test("it fires once and stays quiet however far past the line it goes", () => {
-    // The window does not un-overflow. Every turn after the first is over the
-    // same line, and a listener wants the fact, not a reminder each turn.
+    // Once: every later turn is over the same line — see `report`.
     const events = new ContextEvents();
     const seenEvents = collectOverflows(events);
 
@@ -80,8 +79,8 @@ describe("ContextEvents.report", () => {
     const events = new ContextEvents();
     const seenEvents = collectOverflows(events);
 
-    // A fractional total is what a backend returning something unexpected
-    // becomes. Guessing an overflow from it would be inventing a number.
+    // A fractional total means the backend returned junk; an overflow guessed
+    // from it would be an invented number.
     events.report(contextUsage(toTokens(1_000_000), 10.5));
 
     expect(seenEvents).toEqual([]);
@@ -90,8 +89,7 @@ describe("ContextEvents.report", () => {
 
 describe("ContextEvents.announce", () => {
   test("a backend that decided for itself fires without counters", () => {
-    // The browser fires its own `contextoverflow`; forwarding that beats
-    // re-deriving it from counters whose dropped turns are already gone.
+    // For a backend that hears its own overflow — see `announce`.
     const events = new ContextEvents();
     const seenEvents = collectOverflows(events);
 
@@ -124,8 +122,7 @@ describe("ContextEvents.announce", () => {
 
 describe("ContextEvents.oncontextoverflow", () => {
   test("assigning twice replaces rather than adds", () => {
-    // An `onevent` property is one registration, not a growing list — the
-    // whole difference from `addEventListener`.
+    // An `onevent` property holds one handler; addEventListener adds to a list.
     const events = new ContextEvents();
     const firstSeen: Event[] = [];
     const secondSeen: Event[] = [];
@@ -169,8 +166,8 @@ describe("withEvents", () => {
     const events = new ContextEvents();
     const session = withEvents(events, makeSessionClosures());
 
-    // `Object.assign` mutates and returns its target. That is the point: the
-    // contract extends `EventTarget`, and an object literal is not one.
+    // `Object.assign` returns its target, on purpose: the contract extends
+    // `EventTarget`, and an object literal is not one.
     expect(session).toBe(events);
     expect(session).toBeInstanceOf(EventTarget);
   });

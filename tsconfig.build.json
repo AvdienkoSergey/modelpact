@@ -1,6 +1,6 @@
 {
-  // What ships. The root config is the checker and emits nothing; this one
-  // adds the emit and drops the suites, which is the only difference.
+  // What ships. The root config only checks types and emits nothing; this one
+  // adds the emit and drops the tests. Nothing else differs.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,

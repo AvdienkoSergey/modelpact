@@ -1,11 +1,11 @@
 /**
  * A backend with nothing behind it: no daemon, no browser, no network.
  *
- * It exists to hold the contract still. `../lifecycle` supplies every
- * guarantee in `../types`, this file supplies only the model — words in,
- * words out, a download that never happens — and `../testing/contract.js`
- * runs against the pair on every commit. A backend that cannot be reached from
- * a test runner is checked against the same assertions this one passes.
+ * Why: it is the fixture the contract is tested on. `../lifecycle` supplies
+ * every guarantee, this file supplies only the model (words in, words out, a
+ * download that never happens), and `../testing/contract.ts` runs against
+ * the pair on every commit. A real backend that a test runner cannot reach
+ * is checked against the same assertions.
  */
 
 import type {
@@ -47,9 +47,8 @@ export interface MockConfig {
    */
   readonly reply?: (input: string) => readonly string[];
   /**
-   * What to answer when a caller sends a schema. Absent, the provider refuses
-   * such a call — the contract allows honouring or refusing, never ignoring,
-   * and a mock that answered prose would be the ignoring case.
+   * What to answer when a caller sends a schema. Absent, the call is refused:
+   * an answer in prose would ignore the schema, which the contract forbids.
    */
   readonly schemaReply?: string;
   /** Which branch `access` takes; `ready` unless said otherwise. */
