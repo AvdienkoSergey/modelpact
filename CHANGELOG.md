@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.2](https://github.com/AvdienkoSergey/modelpact/compare/v2.3.1...v2.3.2) (2026-12-08)
+
+
+### Documentation
+
+* invite readers to the Russian README ([d889f63](https://github.com/AvdienkoSergey/modelpact/commit/d889f63959618543d224adea8b6cbd00df4ee5d9))
+* rewrite README in plain words, add Russian version ([988ffff](https://github.com/AvdienkoSergey/modelpact/commit/988ffff820f026c1d0c4c1ba9cc00336f246b103))
+
 ## [2.3.1](https://github.com/AvdienkoSergey/modelpact/compare/v2.3.0...v2.3.1) (2026-12-08)
 
 
