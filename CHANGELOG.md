@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.3](https://github.com/AvdienkoSergey/modelpact/compare/v2.3.2...v2.3.3) (2026-12-14)
+
+
+### Build System
+
+* **deps-dev:** bump the dev-dependencies group with 3 updates ([f88feb1](https://github.com/AvdienkoSergey/modelpact/commit/f88feb14a22038dcdf9a21d4a96a778075fe45ca))
+* **deps-dev:** bump the dev-dependencies group with 3 updates ([be42413](https://github.com/AvdienkoSergey/modelpact/commit/be42413e974c954c3379d15aa677bd0649b25fd6))
+
 ## [2.3.2](https://github.com/AvdienkoSergey/modelpact/compare/v2.3.1...v2.3.2) (2026-12-08)
 
 
