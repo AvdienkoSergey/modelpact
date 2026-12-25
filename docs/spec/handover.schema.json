@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Figma to Vue handover",
+  "type": "object",
+  "required": [
+    "version",
+    "task",
+    "component",
+    "bindings",
+    "decisions",
+    "remaining"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "task": { "type": "string", "minLength": 1 },
+    "component": {
+      "type": "object",
+      "required": ["path", "code"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "pattern": "\\.vue$" },
+        "code": { "type": "string", "minLength": 1 }
+      }
+    },
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["node", "property", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "node": { "type": "string", "minLength": 1 },
+          "property": {
+            "type": "string",
+            "pattern": "^-{0,2}[a-z][a-z0-9-]*$"
+          },
+          "value": { "type": "string", "minLength": 1 },
+          "variable": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "remaining": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}
