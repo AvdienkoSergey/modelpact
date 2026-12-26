@@ -36,11 +36,17 @@ flowchart TD
 | 7   | ФТ-2             | `03_open.ts`                                                                                                 | Сверить `usage()` с окном после `connect`                        | Запись больше окна, `open` возвращает `context-overflow`              |
 | 8   | ФТ-1, ЧД-2       | `types/messages.ts`, `types/session.ts`, `types/backend.ts`, `transcript.ts`, `03_open.ts`, `04_generate.ts` | Записывать вызовы, две формы записи                              | Пять критериев из [ФТ-1](05-requirements.md)                          |
 | 9   | НФТ-1            | `.github/workflows/ci.yml`                                                                                   | Проверка размера                                                 |                                                                       |
-| 10  | ФТ-4, ФТ-8, ЧД-4 | `README.md`, `README.ru.md`                                                                                  | Исправить обещания и размер                                      |                                                                       |
+| 10  | ФТ-16            | `types/session.ts`, `03_open.ts`, `helpers/tools.ts`                                                         | Считать вызовы в той же обёртке                                  | Предел 3, функция вызвана 3 раза, ход `failed`                        |
+| 11  | ФТ-15, ЧД-1      | Новый `types/log.ts`, `providers/create.ts`, все `lifecycle/`                                                | Передавать события функции приложения                            | Инструмент сработал, ход упал: в ленте оба события, текста нет        |
+| 12  | ФТ-14            | `types/session.ts`, `types/backend.ts`, `03_open.ts`                                                         | Сжимать, открывать снова, считать процент                        | Шесть критериев из [ФТ-14](05-requirements.md)                        |
+| 13  | ФТ-4, ФТ-8, ЧД-4 | `README.md`, `README.ru.md`                                                                                  | Исправить обещания и размер                                      |                                                                       |
 
-Шаги 1–5 это исправления, их можно выпустить отдельно. Шаги 6–8 добавляют новое.
+Шаги 1–5 это исправления, их можно выпустить отдельно. Шаги 6–8 и 10–12 добавляют новое.
 После шага 7 бэкенды меняются отдельно: Ollama и OpenAI должны отвечать
 `unknown` до первого ответа и сообщать окно, если оно задано.
+
+Шаги 10–12 увеличат размер файла, сейчас он 4,8 кБ из 6 кБ. Поэтому проверка размера
+стоит перед ними.
 
 Шаг 2 самый рискованный: `guardStream` проверяет сигнал только после того, как
 бэкенд отдал кусок ответа. Ждать надо и кусок, и сигнал сразу.
@@ -53,20 +59,20 @@ flowchart TD
 Что уже держится тестами. Все тесты из `src/testing/contract.ts`, если не
 сказано иначе.
 
-| Требование                     | Код                          | Тест                                                                                                                                                   |
-| ------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ФТ-4                           | `05_close.ts`, `lifetime.ts` | `later calls fail with aborted`, `a call in flight fails too`, `usage still answers`. Для `history` нет                                                |
-| ФТ-5                           | `lifetime.ts`                | `a second generation is refused while the first runs`, `a stream in flight holds the session too`                                                      |
-| ФТ-6                           | `04_generate.ts`             | `an aborted generation does not end the session`. Для бэкенда, который не слушает сигнал, нет                                                          |
-| ФТ-7                           | `overflow.ts`                | `it fires once and stays quiet however far past the line it goes` в `overflow.test.ts`                                                                 |
-| ФТ-8                           | `transcript.ts`              | `handed back to open, it continues the same conversation`                                                                                              |
-| ФТ-9                           | `04_generate.ts`             | `a backend that throws is answered in the vocabulary` в `create.test.ts`, только для хода                                                              |
-| ФТ-10                          | `monitor.ts`                 | `needs-download reports progress, then opens`                                                                                                          |
-| ФТ-11                          | `turn-input.ts`              | `maxTokens is honoured or refused, never ignored`, `reasoning is honoured or refused, never ignored`, `a schema is honoured or refused, never ignored` |
-| ФТ-1, ФТ-2, ФТ-3, ФТ-12, ФТ-13 | Нет                          | Нет                                                                                                                                                    |
-| И-1                            | `04_generate.ts`             | `only turns that returned ok are in it`, `a cancelled stream adds nothing`                                                                             |
-| И-4                            | `transcript.ts`              | `what was read does not change under later turns`                                                                                                      |
-| И-5                            | `05_close.ts`                | `closing twice is a no-op`                                                                                                                             |
+| Требование                    | Код                          | Тест                                                                                                                                                   |
+| ----------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ФТ-4                          | `05_close.ts`, `lifetime.ts` | `later calls fail with aborted`, `a call in flight fails too`, `usage still answers`. Для `history` нет                                                |
+| ФТ-5                          | `lifetime.ts`                | `a second generation is refused while the first runs`, `a stream in flight holds the session too`                                                      |
+| ФТ-6                          | `04_generate.ts`             | `an aborted generation does not end the session`. Для бэкенда, который не слушает сигнал, нет                                                          |
+| ФТ-7                          | `overflow.ts`                | `it fires once and stays quiet however far past the line it goes` в `overflow.test.ts`                                                                 |
+| ФТ-8                          | `transcript.ts`              | `handed back to open, it continues the same conversation`                                                                                              |
+| ФТ-9                          | `04_generate.ts`             | `a backend that throws is answered in the vocabulary` в `create.test.ts`, только для хода                                                              |
+| ФТ-10                         | `monitor.ts`                 | `needs-download reports progress, then opens`                                                                                                          |
+| ФТ-11                         | `turn-input.ts`              | `maxTokens is honoured or refused, never ignored`, `reasoning is honoured or refused, never ignored`, `a schema is honoured or refused, never ignored` |
+| ФТ-1, ФТ-2, ФТ-3, ФТ-12–ФТ-16 | Нет                          | Нет                                                                                                                                                    |
+| И-1                           | `04_generate.ts`             | `only turns that returned ok are in it`, `a cancelled stream adds nothing`                                                                             |
+| И-4                           | `transcript.ts`              | `what was read does not change under later turns`                                                                                                      |
+| И-5                           | `05_close.ts`                | `closing twice is a no-op`                                                                                                                             |
 
 ## Мелкое расхождение
 

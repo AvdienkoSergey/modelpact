@@ -98,3 +98,106 @@ readonly contextWindow?: Tokens;
   закрывается через `cancel`.
 - Инструмент бросил исключение, а сигнал отмены уже сработал: ход заканчивается с
   `aborted`, а не с `failed`.
+
+## Сжатие при открытии (ФТ-14)
+
+```ts
+export interface CompressRequest {
+  readonly history: readonly AiMessage[];
+  readonly sourceTokens: Tokens;
+  /** До скольких токенов сжать. С каждой попыткой меньше. */
+  readonly targetTokens: Tokens;
+  readonly attempt: number;
+  readonly signal?: AbortSignal;
+}
+
+// в SessionOptions
+readonly compress?: (request: CompressRequest) => Promise<Result<readonly AiMessage[], AiFailure>>;
+readonly compressAttempts?: number;
+
+// в AiSession, есть только если разговор сжимали
+readonly compression?: {
+  readonly before: Tokens;
+  readonly after: Tokens;
+  /** after / before, в процентах. */
+  readonly percent: number;
+  readonly attempts: number;
+  /** Размеры посчитаны приблизительно. */
+  readonly estimated: boolean;
+};
+
+// в ModelBackend
+readonly countTokens?: (text: string) => Tokens | Promise<Tokens>;
+```
+
+```mermaid
+sequenceDiagram
+  participant A as Приложение
+  participant P as Протокол
+  participant B as Бэкенд
+  A->>P: open(запись, функция сжатия)
+  P->>B: connect(запись)
+  B-->>P: не помещается
+  loop пока не помещается, но не больше заданного числа попыток
+    P->>A: сжать запись до N токенов
+    A-->>P: сжатая запись
+    P->>B: connect(сжатая запись)
+  end
+  alt поместилась
+    B-->>P: соединение
+    P-->>A: сессия и процент сжатия
+    A->>A: показать уведомление
+  else попытки кончились
+    P-->>A: отказ context-overflow
+  end
+```
+
+- `history()` новой сессии отдаёт сжатую запись: её видит модель.
+- Во время разговора Протокол не сжимает. Пришло `contextoverflow`: приложение может
+  закрыть сессию и открыть новую с той же функцией.
+- Без `countTokens` Протокол оценивает размер по длине текста и ставит `estimated`.
+
+## Журнал (ФТ-15)
+
+```ts
+// второй аргумент createProvider
+export interface ProviderOptions {
+  readonly log?: (entry: LogEntry) => void;
+}
+```
+
+`LogEntry` это объединение видов из [таблицы событий](05-requirements.md). У каждой
+записи есть `at` (время в ISO 8601), `provider` и `session`, номер сессии, который
+выдаёт Протокол. От отказа в журнал попадает только его вид.
+
+Пример ленты, где разговор перешёл от одной модели к другой:
+
+| Время        | Модель  | Событие         | Итог                        |
+| ------------ | ------- | --------------- | --------------------------- |
+| 10:02:11.020 | cloud   | tool `saveFile` | Успех, 85 мс                |
+| 10:02:11.940 | cloud   | turn-end        | `failed`, 4,2 с             |
+| 10:02:12.001 | cloud   | close           |                             |
+| 10:02:12.050 | browser | compress        | 20 000 → 8 000 токенов, 40% |
+| 10:02:14.300 | browser | open            | Успех, 2,3 с                |
+
+## Предел вызовов инструментов (ФТ-16)
+
+```ts
+// в SessionOptions
+readonly maxToolCalls?: number;
+```
+
+Протокол уже оборачивает `execute` ради ФТ-1 и там же считает вызовы. Лишний вызов до
+функции приложения не доходит: обёртка завершает ход с `failed`.
+
+## Все настройки в одном месте
+
+| Настройка          | Где задаётся     | По умолчанию           |
+| ------------------ | ---------------- | ---------------------- |
+| `compress`         | `open`           | Нет, `open` отказывает |
+| `compressAttempts` | `open`           | 3                      |
+| `maxToolCalls`     | `open`           | 32                     |
+| `log`              | `createProvider` | Нет, журнал не ведётся |
+
+Числа 3 и 32 предложены, а не измерены. Все типы этого раздела проверены на копии
+проекта: проверка типов и 131 тест проходят.
